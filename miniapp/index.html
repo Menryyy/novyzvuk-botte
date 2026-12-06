@@ -76,6 +76,34 @@ body::before{filter:blur(16px)}body::after{filter:blur(26px)}
 .ly p{font:800 26px/1.15 var(--hd);color:rgba(255,255,255,.5);margin:0 0 22px}
 .wv{margin:18px 0;padding:20px;border-radius:26px;background:linear-gradient(135deg,rgba(255,61,85,.38),rgba(255,255,255,.06));border:1px solid var(--line)}
 .pill{display:inline-block;margin-top:10px;padding:9px 18px;border-radius:999px;background:#fff;color:#000}
+
+.btn{border-radius:999px;background:linear-gradient(180deg,#ff6b7d,#ff2d4a);box-shadow:0 12px 34px rgba(255,61,85,.45),inset 0 1px 0 rgba(255,255,255,.4);font:800 15px var(--bd);transition:transform .15s}.btn:active{transform:scale(.97)}
+.btn.ghost{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(14px);box-shadow:none}
+.chip{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.13);backdrop-filter:blur(12px)}
+.add{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.15);backdrop-filter:blur(10px);transition:transform .15s}.add:active{transform:scale(.92)}
+.rx{border-radius:999px;background:rgba(255,255,255,.07);backdrop-filter:blur(12px)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:4px;background:rgba(255,255,255,.2);padding:0;border:0;margin:10px 0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 0 14px rgba(255,255,255,.75)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 14px rgba(255,255,255,.75)}
+.glass{margin-top:14px;padding:4px 16px 16px;border-radius:26px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.11);backdrop-filter:blur(20px)}
+.big3{width:76px;height:76px;font-size:28px;background:#fff!important;color:#000;box-shadow:0 0 34px rgba(255,255,255,.4)}.big2{width:52px;height:52px;font-size:20px}
+.ctr{text-align:center}.orbw{display:grid;place-items:center;height:330px}
+.orb{position:relative;width:200px;height:200px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 30% 25%,#ffa3ae,#ff3d55 38%,#3a060e 88%);box-shadow:0 0 90px rgba(255,61,85,.55),inset 0 -20px 40px rgba(0,0,0,.5);animation:flt 6s ease-in-out infinite}
+.rg{position:absolute;inset:-34px;border-radius:50%;border:1px solid rgba(255,90,110,.42);animation:rng 5s ease-in-out infinite}.r2{inset:-72px;border-color:rgba(255,90,110,.22);animation-delay:-2.5s}
+.wi{width:70px;height:70px;stroke:#fff;stroke-width:2.4;fill:none;stroke-linecap:round}
+@keyframes rng{50%{transform:scale(1.06);opacity:.5}}@keyframes flt{50%{transform:translateY(-8px)}}
+
+.add{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#fff;font-size:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.ic{width:22px;height:22px;fill:currentColor}.big3 .ic{width:30px;height:30px}
+.big3{position:relative;width:78px;height:78px;background:#fff!important;color:#000!important;border-color:transparent!important;box-shadow:0 0 30px rgba(255,255,255,.25)!important}
+.big3::before{content:"";position:absolute;inset:-6px;border-radius:50%;background:conic-gradient(rgba(255,255,255,.95) var(--pr,0%),rgba(255,255,255,.16) 0);-webkit-mask:radial-gradient(circle,transparent 87%,#000 88%);mask:radial-gradient(circle,transparent 87%,#000 88%)}
+.add.on{background:rgba(255,61,85,.16);border-color:rgba(255,61,85,.5);color:#ff4d5e;box-shadow:none}
+#mp .add{width:40px;height:40px}#mp .ic{width:18px;height:18px}
+.btn{background:linear-gradient(180deg,rgba(255,77,94,.62),rgba(150,26,44,.62));border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 8px 24px rgba(0,0,0,.35);backdrop-filter:blur(14px)}
+.btn.ghost{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.rx,.chip,.x,.eq2 button{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#fff}
+.rx.on,.chip.on,.eq2 button.on{background:#fff;color:#000;border-color:#fff}
+.x{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
 </style></head><body>
 <div id="app"></div><div id="mp" data-a="mpo"></div><nav id="nav"></nav><div id="ov"></div><div id="toast"></div>
 <script>
@@ -83,14 +111,16 @@ const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();tg.setHe
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hue=s=>(340+[...s].reduce((a,c)=>a+c.charCodeAt(0),0)%30)%360,hap=()=>tg&&tg.HapticFeedback&&tg.HapticFeedback.impactOccurred('light');
 const U=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)||{id:1,first_name:'Артём',username:'artem'};
-let A=[],T=[],VD=[],pl=new Set(),votes={},rv={},rc={},vv={},liked=[],matches=[],tab='tracks',ptab='mine',stack=[],cur=0,wave=false;const me={aid:0};
+let A=[],T=[],VD=[],pl=new Set(),votes={},rv={},rc={},vv={},liked=[],matches=[],tab='tracks',ptab='mine',stack=[],cur=0,wave=false,vi=0;const me={aid:0};
 const art=id=>A.find(a=>a.id==id),trk=id=>T.find(t=>t.id==id),sc=t=>t.n?t.avg.toFixed(1):'нет оценок',nm=t=>(art(t.aid)||{name:''}).name;
 const cv=(t,c='')=>`<div class="cv ${c}" style="--h:${hue(t)}">${esc(t[0].toUpperCase())}</div>`;
 const cvt=(t,c='')=>t.cov?`<div class="cv ${c}" style="--h:350;background:url(/media/cover/${t.id}) center/cover"></div>`:cv(t.title,c);
 const plur=n=>n+(n%10==1&&n%100!=11?' оценка':[2,3,4].includes(n%10)&&![12,13,14].includes(n%100)?' оценки':' оценок');
 const avgOf=r=>(r.reduce((s,x)=>s+ +x,0)/r.length).toFixed(1),CR=['Рифмы / образы','Структура / ритмика','Реализация стиля','Харизма','Атмосфера / вайб'];
-const I={tracks:'<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1"/><rect x="17" y="14" width="4" height="6" rx="1"/>',video:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',top:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'};
-const N={home:'Главная',tracks:'Треки',video:'Видео',top:'Топ',me:'Профиль'};
+const IC={play:'<path d="M8 5v14l11-7z"/>',pause:'<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>',next:'<path d="M5 5l9 7-9 7zM16 5h3v14h-3z"/>',prev:'<path d="M19 5l-9 7 9 7zM5 5h3v14H5z"/>',x:'<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/>',heart:'<path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/>'};
+const ico=n=>`<svg viewBox="0 0 24 24" class="ic">${IC[n]}</svg>`;
+const I={wave:'<path d="M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/>',tracks:'<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1"/><rect x="17" y="14" width="4" height="6" rx="1"/>',video:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',top:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'};
+const N={tracks:'Слушать',wave:'Резонанс',video:'Видео',top:'Топ',me:'Профиль'};
 $('#nav').innerHTML=Object.keys(N).map(k=>`<button data-a="tab" data-id="${k}"><svg viewBox="0 0 24 24">${I[k]}</svg>${N[k]}</button>`).join('');
 function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),2200)}
 async function api(p,b){const r=await fetch('/api/'+p,{method:b?'POST':'GET',headers:{'Content-Type':'application/json','X-Init-Data':tg?tg.initData:''},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Ошибка сервера');return j}
@@ -99,11 +129,9 @@ const reload=()=>api('bootstrap').then(apply);
 function rowx(t,act){return`<div class="tr row" data-a="${act}" data-id="${t.id}">${cvt(t)}<div class="sp"><b>${esc(t.title)}</b><span class="mu">${esc(nm(t))}</span></div><span class="sc">${t.n?t.avg.toFixed(1):'—'}</span><button class="add ${pl.has(t.id)?'on':''}" data-a="pl" data-id="${t.id}" aria-label="В плейлист">${pl.has(t.id)?'✓':'+'}</button></div>`}
 const row=t=>rowx(t,'t');
 const empty=(i,t,s)=>`<div class="empty"><i>${i}</i><b>${t}</b><p class="mu">${s}</p></div>`;
-function home(){const pop=[...T].filter(t=>t.n).sort((a,b)=>b.avg*Math.log(b.n+1)-a.avg*Math.log(a.n+1)).slice(0,5),nw=[...T].sort((a,b)=>b.d-a.d).slice(0,4);
-return`<div class="row"><div class="sp"><span class="mu">Привет, ${esc(U.first_name)}</span><h1>Новый звук</h1></div><div class="cv" style="--h:350;width:46px;height:46px;border-radius:50%" data-a="tab" data-id="me">${esc(U.first_name[0])}</div></div>
-<div class="wv" data-a="wave"><span class="mu">Твоя волна</span><h2 style="margin:4px 0">Резонанс</h2><p class="mu">Треки, которые тебя зацепили. Поставь 8 из 10 или 🔥, и волна наполнится.</p><b class="pill">▶ Запустить</b></div>
-<h2>Популярное</h2><div class="hs">${pop.map(t=>`<div class="card" data-a="t" data-id="${t.id}">${cvt(t)}<b>${esc(t.title)}</b><span class="mu">${esc(nm(t))} ${t.avg.toFixed(1)}</span></div>`).join('')||'<p class="mu">Пока нет оценённых треков.</p>'}</div>
-<h2>Недавно в канале</h2>${nw.map(row).join('')||empty('♪','Пока пусто','Опубликуй первый трек через бота.')}`}
+function wavev(){const n=pool().length;return`<div class="orbw"><div class="orb" data-a="wave"><i class="rg"></i><i class="rg r2"></i><svg viewBox="0 0 24 24" class="wi"><path d="M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/></svg></div></div>
+<h1 class="ctr" style="font-size:40px">Резонанс</h1><p class="mu ctr" style="margin:10px 0 24px;font-size:15px">${n?`В волне ${n} ${n==1?'трек':'треков'}, которые тебе понравились. Жми, чтобы включить.`:'Здесь будут играть треки, которые тебе понравились. Поставь 8 из 10 или «Огонь», и волна наполнится.'}</p>
+<button class="btn" data-a="wave" style="width:auto;padding:16px 42px;display:block;margin:0 auto">${n?'Включить волну':'Найти музыку'}</button>`}
 function topv(){const r=T.filter(t=>t.n),C=r.length?r.reduce((s,t)=>s+t.avg,0)/r.length:0,w=t=>(t.n*t.avg+3*C)/(t.n+3);r.sort((a,b)=>w(b)-w(a));
 return`<h1>Топ треков</h1><p class="mu" style="margin:6px 0 14px">Место зависит и от средней оценки, и от числа оценок.</p>${r.length?r.map((t,i)=>`<div class="tr row" data-a="t" data-id="${t.id}"><b class="hd" style="width:26px;color:var(--mu)">${i+1}</b>${cvt(t)}<div class="sp"><b>${esc(t.title)}</b><span class="mu">${esc(nm(t))}, ${plur(t.n)}</span></div><span class="sc">${t.avg.toFixed(1)}</span></div>`).join(''):empty('★','Пока нет оценок','Оцени первый трек, и топ оживёт.')}`}
 function prof(){const mine=T.filter(t=>t.aid==me.aid),m=mine.filter(t=>t.n),avg=m.length?(m.reduce((s,t)=>s+t.avg,0)/m.length).toFixed(1):'—',lists={mine,list:T.filter(t=>pl.has(t.id)),liked:T.filter(t=>liked.includes(t.id))};
@@ -114,7 +142,7 @@ return`<div class="row" style="margin-bottom:6px"><div class="cv av big" style="
 <div class="stats"><div class="stat"><b>${mine.length}</b><span class="mu">треков</span></div><div class="stat"><b>${avg}</b><span class="mu">средняя</span></div><div class="stat"><b>${Object.keys(votes).length}</b><span class="mu">оценок поставил</span></div></div>
 <button class="btn ghost" data-a="ar" data-id="${me.aid}" style="margin-top:0">Описание и соцсети</button><button class="btn" data-a="up">➕ Загрузить трек</button>
 <div class="chips" style="margin:18px 0 6px">${segs.map(([k,n])=>`<button class="chip ${ptab==k?'on':''}" data-a="ps" data-id="${k}">${n}</button>`).join('')}</div>${body}`}
-const V={home,tracks,video,top:topv,me:prof};
+const V={tracks,wave:wavev,video,top:topv,me:prof};
 function render(){$('#app').innerHTML=V[tab]();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.id==tab));if(tab=='video')vidInit();sync()}
 function openOv(h,rep){if(rep)stack.pop();stack.push(h);const o=$('#ov');o.innerHTML=`<div><button class="x" data-a="back" aria-label="Назад">←</button>${h}</div>`;o.classList.add('open');if(!rep)o.scrollTop=0;tg&&tg.BackButton&&tg.BackButton.show()}
 function back(){stack.pop();const o=$('#ov');if(stack.length){o.innerHTML=`<div><button class="x" data-a="back">←</button>${stack[stack.length-1]}</div>`}else{o.classList.remove('open');tg&&tg.BackButton&&tg.BackButton.hide()}render()}
@@ -122,29 +150,29 @@ tg&&tg.BackButton&&tg.BackButton.onClick(back);
 const au=new Audio();au.preload='none';
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),pool=()=>T.filter(t=>t.has&&liked.includes(t.id));
 function sync(){const t=trk(cur),mp=$('#mp');mp.style.display=t?'flex':'none';
-if(t)mp.innerHTML=`${cvt(t)}<div class="sp"><b>${esc(t.title)}</b><span class="mu">${esc(nm(t))}</span></div><button class="add" data-a="pv">⏮</button><button class="add pp" data-a="pp">${au.paused?'▶':'⏸'}</button><button class="add" data-a="nx">⏭</button><i id="pg"></i>`;
-document.querySelectorAll('.pp').forEach(b=>{const same=!b.dataset.id||+b.dataset.id==cur;b.textContent=same&&!au.paused?'⏸':'▶'})}
-function playT(id){cur=id;au.src='/media/audio/'+id;au.play().catch(()=>toast('Не удалось воспроизвести'));if(tab=='tracks'&&!stack.length)render();else sync()}
+if(t)mp.innerHTML=`${cvt(t)}<div class="sp"><b>${esc(t.title)}</b><span class="mu">${esc(nm(t))}</span></div><button class="add" data-a="pv">${ico('prev')}</button><button class="add pp" data-a="pp">${ico(au.paused?'play':'pause')}</button><button class="add" data-a="nx">${ico('next')}</button><i id="pg"></i>`;
+document.querySelectorAll('.pp').forEach(b=>{const same=!b.dataset.id||+b.dataset.id==cur;b.innerHTML=ico(same&&!au.paused?'pause':'play')})}
+function playT(id){cur=id;vi=id;au.src='/media/audio/'+id;au.play().catch(()=>toast('Не удалось воспроизвести'));if(tab=='tracks'&&!stack.length)render();else sync()}
 function nx(d){if(wave){const p=pool().filter(t=>t.id!=cur);if(p.length)return playT(p[Math.floor(Math.random()*p.length)].id)}const q=T.filter(t=>t.has);if(!q.length)return;const i=q.findIndex(t=>t.id==cur);playT(q[(i+d+q.length)%q.length].id)}
 au.onplay=au.onpause=sync;au.onended=()=>nx(1);
-au.ontimeupdate=()=>{const p=au.duration?au.currentTime/au.duration*100:0,pg=$('#pg');if(pg)pg.style.width=`calc(${p}% - 28px)`;document.querySelectorAll('.seek').forEach(x=>{if(document.activeElement!==x)x.value=p});document.querySelectorAll('.tm').forEach(x=>x.textContent=fmt(au.currentTime)+' / '+fmt(au.duration||0))};
-function tracks(){const q=T.filter(t=>t.has),t=trk(cur)||q[0];
-return`<h1>Треки</h1>${t?`<div class="hero" style="text-align:center;margin:14px 0">${cvt(t,'xl')}<h2 style="margin:16px 0 2px">${esc(t.title)}</h2><button class="mu" data-a="ar" data-id="${t.aid}">${esc(nm(t))}</button>
-<input type="range" class="seek" min="0" max="100" step=".1" value="0" style="margin:14px 0 4px"><div class="mu tm">0:00 / 0:00</div>
-<div class="row" style="justify-content:center;gap:18px;margin:10px 0"><button class="add" data-a="pv">⏮</button><button class="add pp" data-a="pt" data-id="${t.id}" style="width:64px;height:64px;font-size:26px;background:#fff;color:#000">▶</button><button class="add" data-a="nx">⏭</button></div>
-<button class="btn ghost" data-a="t" data-id="${t.id}">Оценить и текст</button></div>`:''}<h2>Все треки</h2>${q.length?q.map(x=>rowx(x,'pt')).join(''):empty('♪','Треков пока нет','Опубликуй первый трек через бота.')}`}
+au.ontimeupdate=()=>{const p=au.duration?au.currentTime/au.duration*100:0,pg=$('#pg');if(pg)pg.style.width=`calc(${p}% - 28px)`;document.querySelectorAll('.big3').forEach(b=>b.style.setProperty('--pr',p+'%'));document.querySelectorAll('.seek').forEach(x=>{if(document.activeElement!==x)x.value=p});document.querySelectorAll('.tm').forEach(x=>x.textContent=fmt(au.currentTime)+' / '+fmt(au.duration||0))};
+function trackBody(t){const id=t.id,a=art(t.aid)||{id:t.aid,name:''},own=t.aid==me.aid,r=rv[id]&&rv[id].every(x=>x!=null)?rv[id]:Array(5).fill(votes[id]||5);
+return`<div style="text-align:center">${cvt(t,'xl')}</div><h1 style="font-size:26px;margin-top:20px">${esc(t.title)}</h1><button class="mu" data-a="ar" data-id="${a.id}" style="font-size:15px;text-decoration:underline">${esc(a.name)}</button>
+<div class="row" style="margin:10px 0"><span class="sc">${sc(t)}</span><span class="mu">${t.n?plur(t.n):'Станешь первым'}</span></div>
+${t.has?`<input type="range" class="seek" min="0" max="100" step=".1" value="0"><div class="mu tm">0:00 / 0:00</div>`:''}
+<div class="row" style="justify-content:center;gap:22px;margin:12px 0"><button class="add big2" data-a="sk" aria-label="Пропустить">${ico('x')}</button>${t.has?`<button class="add pp big3" data-a="pt" data-id="${id}">${ico('play')}</button>`:'<span class="mu">Аудио недоступно</span>'}<button class="add big2 ${rc[id]=='fire'?'on':''}" data-a="rx" data-id="${id}" data-k="fire" aria-label="Лайк">${ico('heart')}</button></div>
+<div class="row" style="gap:10px"><button class="rx ${rc[id]=='fire'?'on':''}" data-a="rx" data-id="${id}" data-k="fire">🔥 Огонь</button><button class="rx ${rc[id]=='dis'?'on':''}" data-a="rx" data-id="${id}" data-k="dis">👎 Не зашло</button></div>
+${own?'<p class="mu" style="text-align:center;margin:16px 0">Свои треки оценивать нельзя.</p>':`<div class="glass">${CR.map((n,i)=>`<div class="srow"><span class="mu">${n}</span><b class="rvv">${(+r[i]).toFixed(1)}</b></div><input type="range" class="rs" min="1" max="10" step="0.1" value="${r[i]}">`).join('')}</div><button class="btn" data-a="send" data-id="${id}" style="margin-top:14px">${votes[id]?'Изменить оценку':'Оценить'} · <span class="bv">${avgOf(r)}</span>/10</button>`}
+${t.ly?`<h2>Текст</h2><div class="ly">${t.ly.split(/\n+/).map(l=>`<p>${esc(l)}</p>`).join('')}</div>`:own?'<p class="mu" style="margin-top:18px">Добавить текст: кнопка «📝 Текст песни» в чате с ботом.</p>':''}
+<button class="btn ghost" data-a="pl" data-id="${id}" style="margin-top:14px">${pl.has(id)?'Убрать из плейлиста':'Добавить в плейлист'}</button>${own?`<button class="btn ghost" data-a="del" data-id="${id}" style="color:#ff6b78">Удалить трек</button>`:''}`}
+function skipNext(){if(!T.length)return;const base=stack.length?ovId:(vi||cur),i=T.findIndex(t=>t.id==base);const id=T[(i+1)%T.length].id;if(stack.length)track(id,true);else{vi=id;render();$('#app').scrollTop=0}}
+function tracks(){const t=trk(vi)||trk(cur)||T[0];
+return`<div class="row" style="margin-bottom:14px"><div class="sp"><h2 style="margin:0">▮▮ Новый звук</h2></div><span class="chip">${T.length} треков</span></div>${t?trackBody(t):empty('♪','Треков пока нет','Опубликуй первый трек через бота.')}<h2>Все треки</h2>${T.map(x=>rowx(x,'vw')).join('')}`}
 function video(){return VD.length?`<div id="reel">${VD.map(v=>{const t=trk(v.tid),a=art(v.aid)||{};return`<section class="rl"><video src="/media/video/${v.id}" loop playsinline muted preload="metadata" data-a="vt"></video>
 <div class="ro"><b>${esc(t?t.title:'Трек')}</b><div class="row"><button class="chip" data-a="ar" data-id="${v.aid}">👤 ${esc(a.name||a.tg||'Автор')}</button><span class="mu">${v.n?v.avg.toFixed(1)+' ('+v.n+')':'нет оценок'}</span></div>
 <div class="eq2">${[...Array(10)].map((_,i)=>`<button data-a="vr" data-v="${v.id}" data-id="${i+1}" class="${vv[v.id]==i+1?'on':''}">${i+1}</button>`).join('')}</div><button class="chip" data-a="vs">Пропустить</button></div></section>`}).join('')}</div>`:empty('▶','Видео пока нет','Нажми «🎬 Лирик-видео» в чате с ботом и добавь своё (до 20 МБ).')}
 function vidInit(){const r=$('#reel');if(!r)return;const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target.querySelector('video');if(e.isIntersecting){au.pause();v.play().catch(()=>{})}else v.pause()}),{root:r,threshold:.6});r.querySelectorAll('.rl').forEach(x=>io.observe(x))}
-function track(id,rep){const t=trk(id),a=art(t.aid)||{id:t.aid,name:''},own=t.aid==me.aid,r=rv[id]&&rv[id].every(x=>x!=null)?rv[id]:Array(5).fill(votes[id]||5);
-openOv(`<div style="text-align:center">${cvt(t,'xl')}<h1 style="font-size:26px;margin-top:20px">${esc(t.title)}</h1><button class="mu" data-a="ar" data-id="${a.id}" style="font-size:15px;margin-top:4px">${esc(a.name)}</button></div>
-<div class="row" style="justify-content:center;margin:12px 0"><span class="sc">${sc(t)}</span><span class="mu">${t.n?plur(t.n):'Станешь первым'}</span></div>
-${t.has?`<input type="range" class="seek" min="0" max="100" step=".1" value="0"><div class="mu tm" style="text-align:center">0:00 / 0:00</div><div class="row" style="justify-content:center;gap:18px;margin:10px 0"><button class="add" data-a="pv">⏮</button><button class="add pp" data-a="pt" data-id="${id}" style="width:64px;height:64px;font-size:26px;background:#fff;color:#000">▶</button><button class="add" data-a="nx">⏭</button></div>`:''}
-<div class="row" style="gap:10px;margin:8px 0"><button class="rx ${rc[id]=='fire'?'on':''}" data-a="rx" data-id="${id}" data-k="fire">🔥 Огонь</button><button class="rx ${rc[id]=='dis'?'on':''}" data-a="rx" data-id="${id}" data-k="dis">👎 Не зашло</button></div>
-${own?'<p class="mu" style="text-align:center;margin:16px 0">Свои треки оценивать нельзя.</p>':`<h2>Твоя оценка</h2>${CR.map((n,i)=>`<div class="srow"><span class="mu">${n}</span><b class="rvv">${(+r[i]).toFixed(1)}</b></div><input type="range" class="rs" min="1" max="10" step="0.1" value="${r[i]}">`).join('')}<div class="big" id="big">${avgOf(r)}</div><button class="btn" data-a="send" data-id="${id}">${votes[id]?'Изменить оценку':'Оценить'}</button>`}
-${t.ly?`<h2>Текст</h2><div class="ly">${t.ly.split(/\n+/).map(l=>`<p>${esc(l)}</p>`).join('')}</div>`:own?'<p class="mu" style="margin-top:18px">Добавить текст: кнопка «📝 Текст песни» в чате с ботом.</p>':''}
-<button class="btn ghost" data-a="pl" data-id="${id}">${pl.has(id)?'Убрать из плейлиста':'Добавить в плейлист'}</button>${own?`<button class="btn ghost" data-a="del" data-id="${id}" style="color:#ff6b78">Удалить трек</button>`:''}`,rep);sync()}
+let ovId=0;function track(id,rep){ovId=id;openOv(trackBody(trk(id)),rep);sync()}
 function artist(id){const a=art(id)||{id,name:id==me.aid?U.first_name:'Музыкант',tg:id==me.aid?(U.username||''):'',bio:'',card:0},r=T.filter(t=>t.aid==id),m=r.filter(t=>t.n),avg=m.length?(m.reduce((s,t)=>s+t.avg,0)/m.length).toFixed(1):'—';
 const L=[['tgk','Тгк'],['sc','SoundCloud'],['tiktok','TikTok'],['ym','Яндекс Музыка'],['spotify','Spotify'],['vk','VK'],['ig','Instagram']].filter(([k])=>a[k]).map(([k,n])=>`<a class="chip" href="${esc(a[k])}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">${n}</a>`).join('');
 const pic=a.ph?`<div class="cv xl" style="--h:350;background:url(/photo/${a.id}) center/cover"></div>`:cv(a.name,'xl');
@@ -157,11 +185,12 @@ if(a=='tab'){stack=[];$('#ov').classList.remove('open');tab=id;render();$('#app'
 else if(a=='t')track(+id);else if(a=='ar')artist(+id);else if(a=='back')back();else if(a=='ps'){ptab=id;render()}
 else if(a=='mpo'){cur&&track(cur)}
 else if(a=='up'){const u='https://t.me/newzvuk_bot';tg&&tg.openTelegramLink?tg.openTelegramLink(u):window.open(u)}
-else if(a=='wave'){const p=pool();if(!p.length){toast('Поставь треку 8 из 10 или 🔥, и волна наполнится');return}wave=true;playT(p[Math.floor(Math.random()*p.length)].id);toast('Резонанс запущен')}
+else if(a=='wave'){const p=pool();if(!p.length){toast('Поставь треку 8 из 10 или 🔥, и волна наполнится');tab='tracks';render();return}wave=true;playT(p[Math.floor(Math.random()*p.length)].id);toast('Резонанс запущен')}
+else if(a=='sk')skipNext();else if(a=='vw'){vi=+id;render();$('#app').scrollTop=0}
 else if(a=='pl'){e.stopPropagation();pl.has(+id)?pl.delete(+id):pl.add(+id);api('playlist',{track:+id,on:pl.has(+id)}).catch(x=>toast(x.message));toast(pl.has(+id)?'Добавлено в плейлист':'Убрано из плейлиста');hap();
 if(el.classList.contains('add')){el.classList.toggle('on',pl.has(+id));el.textContent=pl.has(+id)?'✓':'+'}else el.textContent=pl.has(+id)?'Убрать из плейлиста':'Добавить в плейлист';if(!stack.length)render()}
-else if(a=='rx'){const k=el.dataset.k,nk=rc[id]==k?null:k;api('react',{track:+id,kind:nk}).then(reload).then(()=>{hap();track(+id,true)}).catch(x=>toast(x.message))}
-else if(a=='send'){el.disabled=true;api('rate',{track:+id,r:[...document.querySelectorAll('#ov .rs')].map(x=>+x.value)}).then(reload).then(()=>{toast('Оценка сохранена');hap();track(+id,true)}).catch(x=>{toast(x.message);el.disabled=false})}
+else if(a=='rx'){const k=el.dataset.k,nk=rc[id]==k?null:k;api('react',{track:+id,kind:nk}).then(reload).then(()=>{hap();stack.length?track(+id,true):render()}).catch(x=>toast(x.message))}
+else if(a=='send'){el.disabled=true;api('rate',{track:+id,r:[...document.querySelectorAll((stack.length?'#ov':'#app')+' .rs')].map(x=>+x.value)}).then(reload).then(()=>{toast('Оценка сохранена');hap();stack.length?track(+id,true):render()}).catch(x=>{toast(x.message);el.disabled=false})}
 else if(a=='pt'){if(+id==cur){au.paused?au.play():au.pause()}else{wave=false;playT(+id)}}else if(a=='pp'){au.paused?au.play():au.pause()}else if(a=='nx')nx(1);else if(a=='pv')nx(-1);
 else if(a=='vs'){const n=el.closest('.rl').nextElementSibling;n&&n.scrollIntoView({behavior:'smooth'})}
 else if(a=='vt'){el.muted=!el.muted;el.paused&&el.play()}
@@ -170,7 +199,7 @@ else if(a=='del'){const go=()=>api('delete',{track:+id}).then(r=>{T=T.filter(t=>
 tg&&tg.showConfirm?tg.showConfirm('Удалить трек из приложения и из канала?',ok=>ok&&go()):confirm('Удалить трек?')&&go()}
 else if(a=='edit')toast('Нажми «🎤 Карточка артиста» в чате с ботом')});
 document.addEventListener('input',e=>{const c=e.target.classList;if(c.contains('seek')&&au.duration)au.currentTime=e.target.value/100*au.duration;
-if(c.contains('rs')){const rs=[...document.querySelectorAll('#ov .rs')];rs.forEach(x=>x.previousElementSibling.querySelector('.rvv').textContent=(+x.value).toFixed(1));$('#big').textContent=avgOf(rs.map(x=>x.value))}});
+if(c.contains('rs')){const box=e.target.closest('#ov')||$('#app'),rs=[...box.querySelectorAll('.rs')];rs.forEach(x=>x.previousElementSibling.querySelector('.rvv').textContent=(+x.value).toFixed(1));box.querySelector('.bv').textContent=avgOf(rs.map(x=>x.value))}});
 $('#app').innerHTML='<div class="sk"></div>'.repeat(5);
 api('bootstrap').then(d=>{apply(d);render();
 const p=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||'',m=p.match(/^(rate|artist|playlist)_(\d+)$/);
