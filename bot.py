@@ -721,6 +721,7 @@ async def main():
     runner = web.AppRunner(app)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", int(os.environ.get("PORT", 3000))).start()
+    await asyncio.sleep(10)  # даём старой копии бота завершиться при обновлении
     await dp.start_polling(bot)
 
 
