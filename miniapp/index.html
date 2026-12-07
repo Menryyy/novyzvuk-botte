@@ -126,7 +126,7 @@ const N={home:'Главная',tracks:'Слушать',video:'Видео',top:'�
 $('#nav').innerHTML=Object.keys(N).map(k=>`<button data-a="tab" data-id="${k}"><svg viewBox="0 0 24 24">${I[k]}</svg>${N[k]}</button>`).join('');
 function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),2200)}
 async function api(p,b){const r=await fetch('/api/'+p,{method:b?'POST':'GET',headers:{'Content-Type':'application/json','X-Init-Data':tg?tg.initData:''},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Ошибка сервера');return j}
-function apply(d){A=d.artists;T=d.tracks;me.aid=d.me.aid;pl=new Set(d.playlist);votes=d.votes;rv=d.rv;rc=d.rc;VD=d.videos;vv=d.vv;liked=d.liked;matches=d.matches}
+function apply(d){A=d.artists;T=d.tracks;me.aid=d.me.aid;me.admin=d.me.admin;pl=new Set(d.playlist);votes=d.votes;rv=d.rv;rc=d.rc;VD=d.videos;vv=d.vv;liked=d.liked;matches=d.matches}
 const reload=()=>api('bootstrap').then(apply);
 function rowx(t,act){return`<div class="tr row" data-a="${act}" data-id="${t.id}">${cvt(t)}<div class="sp"><b>${esc(t.title)}</b><span class="mu">${esc(nm(t))}</span></div><span class="sc">${t.n?t.avg.toFixed(1):'—'}</span><button class="add ${pl.has(t.id)?'on':''}" data-a="pl" data-id="${t.id}" aria-label="В плейлист">${pl.has(t.id)?'✓':'+'}</button></div>`}
 const row=t=>rowx(t,'t');
@@ -183,7 +183,7 @@ ${t.has?`<div class="row" style="gap:10px;margin:2px 0 12px"><svg viewBox="0 0 2
 <div class="row" style="gap:10px"><button class="rx ${rc[id]=='fire'?'on':''}" data-a="rx" data-id="${id}" data-k="fire">🔥 Огонь</button><button class="rx ${rc[id]=='dis'?'on':''}" data-a="rx" data-id="${id}" data-k="dis">👎 Не зашло</button></div>
 ${own?'<p class="mu" style="text-align:center;margin:16px 0">Свои треки оценивать нельзя.</p>':`<div class="glass">${CR.map((n,i)=>`<div class="srow"><span class="mu">${n}</span><b class="rvv">${r[i]}</b></div><input type="range" class="rs" min="1" max="10" step="1" value="${r[i]}">`).join('')}</div><button class="btn" data-a="send" data-id="${id}" style="margin-top:14px">${votes[id]?'Изменить оценку':'Оценить'} · <span class="bv">${avgOf(r)}</span>/10</button>`}
 ${t.ly?`<h2>Текст</h2><div class="ly">${t.ly.split(/\n+/).map(l=>`<p>${esc(l)}</p>`).join('')}</div>`:own?'<p class="mu" style="margin-top:18px">Добавить текст: кнопка «📝 Текст песни» в чате с ботом.</p>':''}
-<button class="btn ghost" data-a="pl" data-id="${id}" style="margin-top:14px">${pl.has(id)?'Убрать из плейлиста':'Добавить в плейлист'}</button>${own?`<button class="btn ghost" data-a="del" data-id="${id}" style="color:#ff6b78">Удалить трек</button>`:''}`}
+<button class="btn ghost" data-a="pl" data-id="${id}" style="margin-top:14px">${pl.has(id)?'Убрать из плейлиста':'Добавить в плейлист'}</button>${own||me.admin?`<button class="btn ghost" data-a="del" data-id="${id}" style="color:#ff6b78">Удалить трек</button>`:''}`}
 function skipNext(){if(!T.length)return;const base=stack.length?ovId:(vi||cur),i=T.findIndex(t=>t.id==base);const id=T[(i+1)%T.length].id;if(stack.length)track(id,true);else{vi=id;render();$('#app').scrollTop=0}}
 function tracks(){const t=trk(vi)||trk(cur)||T[0];
 return`<div class="row" style="margin-bottom:14px"><div class="sp"><h2 style="margin:0">▮▮ Новый звук</h2></div><span class="chip">${T.length} треков</span></div>${t?trackBody(t):empty('♪','Треков пока нет','Опубликуй первый трек через бота.')}<h2>Все треки</h2>${T.map(x=>rowx(x,'vw')).join('')}`}
