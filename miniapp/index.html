@@ -104,6 +104,8 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 .rx,.chip,.x,.eq2 button{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#fff}
 .rx.on,.chip.on,.eq2 button.on{background:#fff;color:#000;border-color:#fff}
 .x{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+.bdg{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.bd{width:54px;height:54px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);font-size:24px;filter:grayscale(1);opacity:.35}
+.bd.on{filter:none;opacity:1;border-color:rgba(255,61,85,.55);box-shadow:0 0 18px rgba(255,61,85,.28)}.hm>*{margin-bottom:22px}
 </style></head><body>
 <div id="app"></div><div id="mp" data-a="mpo"></div><nav id="nav"></nav><div id="ov"></div><div id="toast"></div>
 <script>
@@ -111,7 +113,7 @@ const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();tg.setHe
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hue=s=>(340+[...s].reduce((a,c)=>a+c.charCodeAt(0),0)%30)%360,hap=()=>tg&&tg.HapticFeedback&&tg.HapticFeedback.impactOccurred('light');
 const U=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)||{id:1,first_name:'Артём',username:'artem'};
-let A=[],T=[],VD=[],pl=new Set(),votes={},rv={},rc={},vv={},liked=[],matches=[],tab='tracks',ptab='mine',stack=[],cur=0,wave=false,vi=0;const me={aid:0};
+let A=[],T=[],VD=[],pl=new Set(),votes={},rv={},rc={},vv={},liked=[],matches=[],tab='home',ptab='mine',stack=[],cur=0,wave=false,vi=0;const me={aid:0};
 const art=id=>A.find(a=>a.id==id),trk=id=>T.find(t=>t.id==id),sc=t=>t.n?t.avg.toFixed(1):'нет оценок',nm=t=>(art(t.aid)||{name:''}).name;
 const cv=(t,c='')=>`<div class="cv ${c}" style="--h:${hue(t)}">${esc(t[0].toUpperCase())}</div>`;
 const cvt=(t,c='')=>t.cov?`<div class="cv ${c}" style="--h:350;background:url(/media/cover/${t.id}) center/cover"></div>`:cv(t.title,c);
@@ -120,7 +122,7 @@ const avgOf=r=>(r.reduce((s,x)=>s+ +x,0)/r.length).toFixed(1),CR=['Рифмы / 
 const IC={play:'<path d="M8 5v14l11-7z"/>',pause:'<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>',next:'<path d="M5 5l9 7-9 7zM16 5h3v14h-3z"/>',prev:'<path d="M19 5l-9 7 9 7zM5 5h3v14H5z"/>',x:'<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/>',heart:'<path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/>'};
 const ico=n=>`<svg viewBox="0 0 24 24" class="ic">${IC[n]}</svg>`;
 const I={wave:'<path d="M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/>',tracks:'<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1"/><rect x="17" y="14" width="4" height="6" rx="1"/>',video:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',top:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'};
-const N={tracks:'Слушать',wave:'Резонанс',video:'Видео',top:'Топ',me:'Профиль'};
+const N={home:'Главная',tracks:'Слушать',video:'Видео',top:'Топ',me:'Профиль'};
 $('#nav').innerHTML=Object.keys(N).map(k=>`<button data-a="tab" data-id="${k}"><svg viewBox="0 0 24 24">${I[k]}</svg>${N[k]}</button>`).join('');
 function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),2200)}
 async function api(p,b){const r=await fetch('/api/'+p,{method:b?'POST':'GET',headers:{'Content-Type':'application/json','X-Init-Data':tg?tg.initData:''},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Ошибка сервера');return j}
@@ -134,15 +136,31 @@ function wavev(){const n=pool().length;return`<div class="orbw"><div class="orb"
 <button class="btn" data-a="wave" style="width:auto;padding:16px 42px;display:block;margin:0 auto">${n?'Включить волну':'Найти музыку'}</button>`}
 function topv(){const r=T.filter(t=>t.n),C=r.length?r.reduce((s,t)=>s+t.avg,0)/r.length:0,w=t=>(t.n*t.avg+3*C)/(t.n+3);r.sort((a,b)=>w(b)-w(a));
 return`<h1>Топ треков</h1><p class="mu" style="margin:6px 0 14px">Место зависит и от средней оценки, и от числа оценок.</p>${r.length?r.map((t,i)=>`<div class="tr row" data-a="t" data-id="${t.id}"><b class="hd" style="width:26px;color:var(--mu)">${i+1}</b>${cvt(t)}<div class="sp"><b>${esc(t.title)}</b><span class="mu">${esc(nm(t))}, ${plur(t.n)}</span></div><span class="sc">${t.avg.toFixed(1)}</span></div>`).join(''):empty('★','Пока нет оценок','Оцени первый трек, и топ оживёт.')}`}
-function prof(){const mine=T.filter(t=>t.aid==me.aid),m=mine.filter(t=>t.n),avg=m.length?(m.reduce((s,t)=>s+t.avg,0)/m.length).toFixed(1):'—',lists={mine,list:T.filter(t=>pl.has(t.id)),liked:T.filter(t=>liked.includes(t.id))};
+function prof(){const S=myStats();const mine=T.filter(t=>t.aid==me.aid),m=mine.filter(t=>t.n),avg=m.length?(m.reduce((s,t)=>s+t.avg,0)/m.length).toFixed(1):'—',lists={mine,list:T.filter(t=>pl.has(t.id)),liked:T.filter(t=>liked.includes(t.id))};
 const segs=[['mine','Мои треки'],['list','Плейлист'],['liked','Понравилось'],['match','Мэтчи']];let body;
 if(ptab=='match'){const r=A.filter(a=>matches.includes(a.id));body=r.length?r.map(a=>`<div class="tr row" data-a="ar" data-id="${a.id}">${cv(a.name)}<div class="sp"><b>${esc(a.name)}</b><span class="mu">Взаимный лайк</span></div><span class="sc">💞</span></div>`).join(''):empty('💞','Пока нет мэтчей','Мэтч появляется, когда вы лайкнули треки друг друга (8+ или 🔥).')}
 else{const r=lists[ptab];body=r.length?r.map(row).join(''):empty('♪',ptab=='mine'?'Треков пока нет':ptab=='list'?'Плейлист пуст':'Пока пусто',ptab=='liked'?'Здесь будут треки с оценкой 8+ или 🔥.':ptab=='list'?'Нажми + у трека.':'Отправь трек боту.')}
 return`<div class="row" style="margin-bottom:6px"><div class="cv av big" style="--h:350">${esc(U.first_name[0])}</div><div><h1 style="font-size:24px">${esc(U.first_name)}</h1><span class="mu">@${esc(U.username||'')}</span></div></div>
 <div class="stats"><div class="stat"><b>${mine.length}</b><span class="mu">треков</span></div><div class="stat"><b>${avg}</b><span class="mu">средняя</span></div><div class="stat"><b>${Object.keys(votes).length}</b><span class="mu">оценок поставил</span></div></div>
 <button class="btn ghost" data-a="ar" data-id="${me.aid}" style="margin-top:0">Описание и соцсети</button><button class="btn" data-a="up">➕ Загрузить трек</button>
+<h2>Ачивки</h2><div class="stats" style="margin-top:0"><div class="stat"><b>${S.d?'🥇':'—'}</b><span class="mu">Топ дня</span></div><div class="stat"><b>${S.w?'🥈':'—'}</b><span class="mu">Топ недели</span></div><div class="stat"><b>${S.m?'🏆':'—'}</b><span class="mu">Топ месяца</span></div></div>
+<h2 style="margin-top:6px">Награды</h2><div class="bdg">${BADGES.map((b,i)=>`<button class="bd ${b[3](S)?'on':''}" data-a="bd" data-id="${i}">${b[0]}</button>`).join('')}</div>
 <div class="chips" style="margin:18px 0 6px">${segs.map(([k,n])=>`<button class="chip ${ptab==k?'on':''}" data-a="ps" data-id="${k}">${n}</button>`).join('')}</div>${body}`}
-const V={tracks,wave:wavev,video,top:topv,me:prof};
+function ranked(sec){const now=Date.now()/1000,r=T.filter(t=>t.n&&(!sec||t.d>=now-sec)),C=r.length?r.reduce((s,t)=>s+t.avg,0)/r.length:0,w=t=>(t.n*t.avg+3*C)/(t.n+3);return r.sort((a,b)=>w(b)-w(a))}
+function myStats(){const mine=T.filter(t=>t.aid==me.aid),got=mine.reduce((s,t)=>s+t.n,0),avg=got?mine.reduce((s,t)=>s+t.avg*t.n,0)/got:0,tp=sec=>{const r=ranked(sec)[0];return !!r&&r.aid==me.aid};
+return{tracks:mine.length,got,avg,gave:Object.keys(votes).length,fire:Object.values(rc).filter(k=>k=='fire').length,match:matches.length,vids:VD.filter(v=>v.aid==me.aid).length,lyr:mine.filter(t=>t.ly).length,card:!!(art(me.aid)||{}).card,d:tp(86400),w:tp(604800),m:tp(2592000)}}
+const BADGES=[['🎤','Дебют','Опубликуй первый трек.',s=>s.tracks>=1],['📀','Дискография','Опубликуй 5 треков.',s=>s.tracks>=5],['⭐','Признание','Получи 10 оценок на свои треки.',s=>s.got>=10],
+['💯','Высокая планка','Средняя оценка твоих треков 8.0 и выше (от 3 оценок).',s=>s.got>=3&&s.avg>=8],['👂','Чуткое ухо','Поставь 10 оценок чужим трекам.',s=>s.gave>=10],['🎧','Меломан','Поставь 50 оценок.',s=>s.gave>=50],
+['🔥','Огненный слушатель','Поставь 5 реакций «Огонь».',s=>s.fire>=5],['💞','Родственные души','Получи первый мэтч (взаимный лайк).',s=>s.match>=1],['🎬','Режиссёр','Добавь своё лирик-видео.',s=>s.vids>=1],
+['📝','Автор слов','Добавь текст к своему треку.',s=>s.lyr>=1],['💎','Лицо проекта','Создай карточку артиста.',s=>s.card],['🥇','Топ дня','Твой трек №1 среди треков за последние сутки.',s=>s.d],
+['🥈','Топ недели','Твой трек №1 среди треков за неделю.',s=>s.w],['🏆','Топ месяца','Твой трек №1 среди треков за месяц.',s=>s.m]];
+function homev(){const best=ranked(86400)[0]||ranked(0)[0],nw=[...T].sort((a,b)=>b.d-a.d).slice(0,3);
+return`<div class="hm"><div class="row"><div class="sp"><span class="mu">Привет, ${esc(U.first_name)}</span><h1 style="margin-top:4px">Новый звук</h1></div><div class="cv" style="--h:350;width:48px;height:48px;border-radius:50%" data-a="tab" data-id="me">${esc(U.first_name[0])}</div></div>
+<div class="wv" data-a="wave" style="margin:0 0 22px"><span class="mu">Твоя волна</span><h2 style="margin:4px 0">Резонанс</h2><p class="mu">Треки, которые тебя зацепили. Поставь 8 из 10 или 🔥, и волна наполнится.</p><b class="pill">▶ Запустить</b></div>
+<div><h2 style="margin-top:0">${ranked(86400)[0]?'Трек дня':'Лучший трек'}</h2>${best?row(best):empty('★','Пока нет оценок','Оцени первый трек.')}</div>
+<div><h2 style="margin-top:0">Недавно в канале</h2>${nw.map(row).join('')||empty('♪','Пока пусто','Опубликуй первый трек через бота.')}</div>
+<button class="btn ghost" data-a="tab" data-id="tracks">Слушать все треки</button></div>`}
+const V={home:homev,tracks,wave:wavev,video,top:topv,me:prof};
 function render(){$('#app').innerHTML=V[tab]();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.id==tab));if(tab=='video')vidInit();sync()}
 function openOv(h,rep){if(rep)stack.pop();stack.push(h);const o=$('#ov');o.innerHTML=`<div><button class="x" data-a="back" aria-label="Назад">←</button>${h}</div>`;o.classList.add('open');if(!rep)o.scrollTop=0;tg&&tg.BackButton&&tg.BackButton.show()}
 function back(){stack.pop();const o=$('#ov');if(stack.length){o.innerHTML=`<div><button class="x" data-a="back">←</button>${stack[stack.length-1]}</div>`}else{o.classList.remove('open');tg&&tg.BackButton&&tg.BackButton.hide()}render()}
@@ -156,13 +174,14 @@ function playT(id){cur=id;vi=id;au.src='/media/audio/'+id;au.play().catch(()=>to
 function nx(d){if(wave){const p=pool().filter(t=>t.id!=cur);if(p.length)return playT(p[Math.floor(Math.random()*p.length)].id)}const q=T.filter(t=>t.has);if(!q.length)return;const i=q.findIndex(t=>t.id==cur);playT(q[(i+d+q.length)%q.length].id)}
 au.onplay=au.onpause=sync;au.onended=()=>nx(1);
 au.ontimeupdate=()=>{const p=au.duration?au.currentTime/au.duration*100:0,pg=$('#pg');if(pg)pg.style.width=`calc(${p}% - 28px)`;document.querySelectorAll('.big3').forEach(b=>b.style.setProperty('--pr',p+'%'));document.querySelectorAll('.seek').forEach(x=>{if(document.activeElement!==x)x.value=p});document.querySelectorAll('.tm').forEach(x=>x.textContent=fmt(au.currentTime)+' / '+fmt(au.duration||0))};
-function trackBody(t){const id=t.id,a=art(t.aid)||{id:t.aid,name:''},own=t.aid==me.aid,r=rv[id]&&rv[id].every(x=>x!=null)?rv[id]:Array(5).fill(votes[id]||5);
+function trackBody(t){const id=t.id,a=art(t.aid)||{id:t.aid,name:''},own=t.aid==me.aid,r=(rv[id]&&rv[id].every(x=>x!=null)?rv[id]:Array(5).fill(votes[id]||5)).map(x=>Math.round(x));
 return`<div style="text-align:center">${cvt(t,'xl')}</div><h1 style="font-size:26px;margin-top:20px">${esc(t.title)}</h1><button class="mu" data-a="ar" data-id="${a.id}" style="font-size:15px;text-decoration:underline">${esc(a.name)}</button>
 <div class="row" style="margin:10px 0"><span class="sc">${sc(t)}</span><span class="mu">${t.n?plur(t.n):'Станешь первым'}</span></div>
 ${t.has?`<input type="range" class="seek" min="0" max="100" step=".1" value="0"><div class="mu tm">0:00 / 0:00</div>`:''}
 <div class="row" style="justify-content:center;gap:22px;margin:12px 0"><button class="add big2" data-a="sk" aria-label="Пропустить">${ico('x')}</button>${t.has?`<button class="add pp big3" data-a="pt" data-id="${id}">${ico('play')}</button>`:'<span class="mu">Аудио недоступно</span>'}<button class="add big2 ${rc[id]=='fire'?'on':''}" data-a="rx" data-id="${id}" data-k="fire" aria-label="Лайк">${ico('heart')}</button></div>
+${t.has?`<div class="row" style="gap:10px;margin:2px 0 12px"><svg viewBox="0 0 24 24" class="ic" style="width:18px;height:18px;opacity:.6"><path d="M4 9v6h4l5 4V5L8 9z"/></svg><input type="range" class="vol" min="0" max="1" step="0.01" value="${au.volume}" style="margin:0"></div>`:''}
 <div class="row" style="gap:10px"><button class="rx ${rc[id]=='fire'?'on':''}" data-a="rx" data-id="${id}" data-k="fire">🔥 Огонь</button><button class="rx ${rc[id]=='dis'?'on':''}" data-a="rx" data-id="${id}" data-k="dis">👎 Не зашло</button></div>
-${own?'<p class="mu" style="text-align:center;margin:16px 0">Свои треки оценивать нельзя.</p>':`<div class="glass">${CR.map((n,i)=>`<div class="srow"><span class="mu">${n}</span><b class="rvv">${(+r[i]).toFixed(1)}</b></div><input type="range" class="rs" min="1" max="10" step="0.1" value="${r[i]}">`).join('')}</div><button class="btn" data-a="send" data-id="${id}" style="margin-top:14px">${votes[id]?'Изменить оценку':'Оценить'} · <span class="bv">${avgOf(r)}</span>/10</button>`}
+${own?'<p class="mu" style="text-align:center;margin:16px 0">Свои треки оценивать нельзя.</p>':`<div class="glass">${CR.map((n,i)=>`<div class="srow"><span class="mu">${n}</span><b class="rvv">${r[i]}</b></div><input type="range" class="rs" min="1" max="10" step="1" value="${r[i]}">`).join('')}</div><button class="btn" data-a="send" data-id="${id}" style="margin-top:14px">${votes[id]?'Изменить оценку':'Оценить'} · <span class="bv">${avgOf(r)}</span>/10</button>`}
 ${t.ly?`<h2>Текст</h2><div class="ly">${t.ly.split(/\n+/).map(l=>`<p>${esc(l)}</p>`).join('')}</div>`:own?'<p class="mu" style="margin-top:18px">Добавить текст: кнопка «📝 Текст песни» в чате с ботом.</p>':''}
 <button class="btn ghost" data-a="pl" data-id="${id}" style="margin-top:14px">${pl.has(id)?'Убрать из плейлиста':'Добавить в плейлист'}</button>${own?`<button class="btn ghost" data-a="del" data-id="${id}" style="color:#ff6b78">Удалить трек</button>`:''}`}
 function skipNext(){if(!T.length)return;const base=stack.length?ovId:(vi||cur),i=T.findIndex(t=>t.id==base);const id=T[(i+1)%T.length].id;if(stack.length)track(id,true);else{vi=id;render();$('#app').scrollTop=0}}
@@ -183,6 +202,7 @@ ${id==me.aid?`<button class="btn ghost" data-a="edit">${a.card?'Изменить
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const a=el.dataset.a,id=el.dataset.id;
 if(a=='tab'){stack=[];$('#ov').classList.remove('open');tab=id;render();$('#app').scrollTop=0;hap()}
 else if(a=='t')track(+id);else if(a=='ar')artist(+id);else if(a=='back')back();else if(a=='ps'){ptab=id;render()}
+else if(a=='bd'){const b=BADGES[+id],m=`${b[0]} ${b[1]}\n\n${b[2]}\n\n${b[3](myStats())?'Получена ✅':'Пока не получена'}`;tg&&tg.showAlert?tg.showAlert(m):alert(m)}
 else if(a=='mpo'){cur&&track(cur)}
 else if(a=='up'){const u='https://t.me/newzvuk_bot';tg&&tg.openTelegramLink?tg.openTelegramLink(u):window.open(u)}
 else if(a=='wave'){const p=pool();if(!p.length){toast('Поставь треку 8 из 10 или 🔥, и волна наполнится');tab='tracks';render();return}wave=true;playT(p[Math.floor(Math.random()*p.length)].id);toast('Резонанс запущен')}
@@ -198,8 +218,8 @@ else if(a=='vr'){const vid=+el.dataset.v,s2=+id;api('vrate',{vid,score:s2}).then
 else if(a=='del'){const go=()=>api('delete',{track:+id}).then(r=>{T=T.filter(t=>t.id!=+id);VD=VD.filter(v=>v.tid!=+id);pl.delete(+id);if(cur==+id){au.pause();cur=0}stack=[];$('#ov').classList.remove('open');tg&&tg.BackButton&&tg.BackButton.hide();render();toast(r.channel?'Трек удалён':'Удалён из приложения. Чтобы убрать пост из канала, обратись к администратору канала')}).catch(x=>toast(x.message));
 tg&&tg.showConfirm?tg.showConfirm('Удалить трек из приложения и из канала?',ok=>ok&&go()):confirm('Удалить трек?')&&go()}
 else if(a=='edit')toast('Нажми «🎤 Карточка артиста» в чате с ботом')});
-document.addEventListener('input',e=>{const c=e.target.classList;if(c.contains('seek')&&au.duration)au.currentTime=e.target.value/100*au.duration;
-if(c.contains('rs')){const box=e.target.closest('#ov')||$('#app'),rs=[...box.querySelectorAll('.rs')];rs.forEach(x=>x.previousElementSibling.querySelector('.rvv').textContent=(+x.value).toFixed(1));box.querySelector('.bv').textContent=avgOf(rs.map(x=>x.value))}});
+document.addEventListener('input',e=>{const c=e.target.classList;if(c.contains('vol'))au.volume=+e.target.value;if(c.contains('seek')&&au.duration)au.currentTime=e.target.value/100*au.duration;
+if(c.contains('rs')){const box=e.target.closest('#ov')||$('#app'),rs=[...box.querySelectorAll('.rs')];rs.forEach(x=>x.previousElementSibling.querySelector('.rvv').textContent=+x.value);box.querySelector('.bv').textContent=avgOf(rs.map(x=>x.value))}});
 $('#app').innerHTML='<div class="sk"></div>'.repeat(5);
 api('bootstrap').then(d=>{apply(d);render();
 const p=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||'',m=p.match(/^(rate|artist|playlist)_(\d+)$/);
