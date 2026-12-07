@@ -83,8 +83,11 @@ skip_kb = InlineKeyboardMarkup(inline_keyboard=[
 def caption(tid: int) -> str:
     title, author = db.execute("select title, author from tracks where id=?", (tid,)).fetchone()
     avg, cnt = db.execute("select avg(score), count(*) from votes where track_id=?", (tid,)).fetchone()
-    rating = f"⭐ {avg:.1f} ({cnt})" if cnt else "⭐ пока нет оценок"
-    return f"<b>🎵 {html.escape(title)}\n👤 {html.escape(author)}\n{rating}</b>"
+    filled = round(avg) if cnt else 0
+    bar = "▰" * filled + "▱" * (10 - filled)
+    rating = f"{bar} {avg:.1f} ({cnt})" if cnt else f"{bar} пока нет оценок"
+    return (f"<b>✦ НОВЫЙ ЗВУК ✦\n🎧 {html.escape(title)}\n🎤 {html.escape(author or '')}\n"
+            f"📊 {rating}\n🔥 Оценивай в приложении ↓</b>")
 
 
 async def missing_subs(user_id: int) -> list:
@@ -165,12 +168,44 @@ async def on_audio(m: Message):
         "performer": a.performer,
         "raw_title": a.title,
     }
-    await m.answer(
-        "🖼 <b>Добавь обложку к треку</b>\n\n"
-        "Отправь картинку сообщением (как фото).\n"
+    pending[m.from_user.id]["step"] = "title"
+    await m.answer("✍️ <b>Как назвать трек?</b>\nНапиши название сообщением, и я пришлю mp3 с новым названием.",
+                   parse_mode="HTML", reply_markup=keep_kb)
+
+
+keep_kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Оставить как есть", callback_data="tkeep")]])
+
+
+async def ask_cover(msg):
+    await msg.answer(
+        "🖼 <b>Добавь обложку к треку</b>\n\nОтправь картинку сообщением (как фото).\n"
         "Если обложки нет, нажми кнопку снизу 👇",
         parse_mode="HTML", reply_markup=skip_kb,
     )
+
+
+@dp.message(F.text, lambda m: m.from_user.id in pending and pending[m.from_user.id].get("step") == "title"
+            and m.text not in (UPLOAD_BTN, CARD_BTN, VIDEO_BTN, TEXT_BTN))
+async def on_title(m: Message):
+    p = pending[m.from_user.id]
+    p["title"] = p["raw_title"] = m.text.strip()[:100]
+    p["renamed"], p["step"] = True, "cover"
+    await ask_cover(m)
+
+
+@dp.callback_query(F.data == "tkeep")
+async def on_keep(cb: CallbackQuery):
+    await cb.answer()
+    p = pending.get(cb.from_user.id)
+    if not p:
+        await cb.message.answer("Отправь трек заново 🎵")
+        return
+    p["step"] = "cover"
+    try:
+        await cb.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
+    await ask_cover(cb.message)
 
 
 async def publish(user, msg: Message, photo=None):
@@ -186,16 +221,26 @@ async def publish(user, msg: Message, photo=None):
                (user.id, user.full_name, user.username or ""))
     db.commit()
 
+    audio_in = p["file_id"]
+    if p.get("renamed"):
+        try:
+            audio_in = BufferedInputFile((await bot.download(p["file_id"])).read(), filename=p["title"] + ".mp3")
+        except Exception as e:
+            print("Не удалось переименовать mp3:", repr(e))
+    perf = p["performer"] or author
     if photo:
         post = await bot.send_photo(CHANNEL_ID, photo[-1].file_id,
                                     caption=caption(tid), parse_mode="HTML", reply_markup=rating_kb(tid))
-        second = await bot.send_audio(CHANNEL_ID, p["file_id"], reply_to_message_id=post.message_id)
+        second = await bot.send_audio(CHANNEL_ID, audio_in, title=p["title"], performer=perf,
+                                      reply_to_message_id=post.message_id)
         mid, mid2 = post.message_id, second.message_id
+        fid = second.audio.file_id if second.audio else p["file_id"]
     else:
-        sent = await bot.send_audio(CHANNEL_ID, p["file_id"],
+        sent = await bot.send_audio(CHANNEL_ID, audio_in, title=p["title"], performer=perf,
                                     caption=caption(tid), parse_mode="HTML", reply_markup=rating_kb(tid))
         mid, mid2 = sent.message_id, None
-    db.execute("update tracks set msg_id=?, msg2=? where id=?", (mid, mid2, tid))
+        fid = sent.audio.file_id if sent.audio else p["file_id"]
+    db.execute("update tracks set msg_id=?, msg2=?, file_id=? where id=?", (mid, mid2, fid, tid))
     db.commit()
     await msg.answer(
         "✅ <b>Готово! Твой трек опубликован</b>\n\n"
