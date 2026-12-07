@@ -569,6 +569,13 @@ LIKE_SQL = ("select user_id, track_id from votes where score>=8 "
             "union select user_id, track_id from reacts where kind='fire'")
 
 
+async def is_admin(uid):
+    try:
+        return (await bot.get_chat_member(CHANNEL_ID, uid)).status in ("administrator", "creator")
+    except Exception:
+        return False
+
+
 async def api_bootstrap(req):
     u = user_from_init(req.headers.get("X-Init-Data", ""))
     if not u:
@@ -597,7 +604,7 @@ async def api_bootstrap(req):
               for r in db.execute("""select v.id, v.track_id, v.author_id, (select avg(score) from vvotes where vid=v.id),
                 (select count(*) from vvotes where vid=v.id) from vids v order by v.id desc limit 100""")]
     vv = {str(a): b for a, b in db.execute("select vid, score from vvotes where user_id=?", (uid,))}
-    return web.json_response({"me": {"aid": uid}, "tracks": tracks, "artists": artists, "playlist": pl, "votes": votes,
+    return web.json_response({"me": {"aid": uid, "admin": await is_admin(uid)}, "tracks": tracks, "artists": artists, "playlist": pl, "votes": votes,
                               "rv": rv, "rc": rc, "liked": liked, "matches": sorted(liked_me & i_liked),
                               "videos": videos, "vv": vv})
 
@@ -684,7 +691,7 @@ async def api_delete(req):
     row = db.execute("select author_id, msg_id, msg2 from tracks where id=?", (tid,)).fetchone()
     if not row:
         return err("Трек не найден", 404)
-    if row[0] != u["id"]:
+    if row[0] != u["id"] and not await is_admin(u["id"]):
         return err("Удалять можно только свои треки", 403)
     channel_ok = True
     for mid in (row[1], row[2]):
