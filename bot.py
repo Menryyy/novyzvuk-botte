@@ -345,6 +345,11 @@ try:
     db.execute("alter table profiles add column avatar int default 0")
 except sqlite3.OperationalError:
     pass
+try:
+    db.execute("alter table profiles add column notify int default 1")
+except sqlite3.OperationalError:
+    pass
+db.execute("create table if not exists plays(track_id int, user_id int, primary key(track_id, user_id))")
 db.execute("create table if not exists reviews(id integer primary key autoincrement, track_id int, user_id int, name text, text text, created int)")
 db.execute("create table if not exists meta(k text primary key, v text)")
 db.execute("create table if not exists seen(user_id integer primary key, ts int, day text, streak int)")
@@ -665,16 +670,21 @@ async def api_bootstrap(req):
     vv = {str(a): b for a, b in db.execute("select vid, score from vvotes where user_id=?", (uid,))}
     reviews = [{"id": r[0], "tid": r[1], "uid": r[2], "name": r[3] or "Слушатель", "text": r[4], "d": r[5], "reply": r[6] or ""}
                for r in db.execute("select id, track_id, user_id, name, text, created, reply from reviews order by id desc limit 300")]
-    pr = db.execute("select nick, status, emoji, theme, avatar from profiles where user_id=?", (uid,)).fetchone()
-    profile = {"nick": pr[0] or "", "status": pr[1] or "", "emoji": pr[2] or "", "theme": pr[3] or 0, "avatar": pr[4] or 0} if pr else \
-              {"nick": "", "status": "", "emoji": "", "theme": 0, "avatar": 0}
+    listens = db.execute("select count(*) from plays where track_id in (select id from tracks where author_id=?)", (uid,)).fetchone()[0]
+    pr = db.execute("select nick, status, emoji, theme, avatar, notify from profiles where user_id=?", (uid,)).fetchone()
+    profile = {"nick": pr[0] or "", "status": pr[1] or "", "emoji": pr[2] or "", "theme": pr[3] or 0, "avatar": pr[4] or 0,
+               "notify": 1 if pr[5] is None else pr[5]} if pr else \
+              {"nick": "", "status": "", "emoji": "", "theme": 0, "avatar": 0, "notify": 1}
     return web.json_response({"me": {"aid": uid, "admin": await is_admin(uid)}, "tracks": tracks, "artists": artists, "playlist": pl, "votes": votes,
                               "rv": rv, "rc": rc, "liked": liked, "matches": sorted(liked_me & i_liked),
                               "videos": videos, "vv": vv, "reviews": reviews, "profile": profile, "plists": plists, "follows": follows,
-                              "app": APP_LINK, "streak": streak})
+                              "app": APP_LINK, "streak": streak, "listens": listens})
 
 
 async def notify_author(author_id, tid):
+    pr = db.execute("select notify from profiles where user_id=?", (author_id,)).fetchone()
+    if pr and pr[0] == 0:
+        return
     try:
         await bot.send_message(
             author_id,
@@ -805,6 +815,28 @@ async def avatar_route(req):
     if not os.path.exists(path):
         return web.Response(status=404)
     return web.FileResponse(path, headers={"Cache-Control": "public, max-age=86400"})
+
+
+async def api_notify(req):
+    u = user_from_init(req.headers.get("X-Init-Data", ""))
+    if not u:
+        return err("Открой приложение из Telegram", 401)
+    on = 1 if (await req.json()).get("on") else 0
+    db.execute("insert into profiles(user_id, notify) values(?, ?) on conflict(user_id) do update set notify=excluded.notify", (u["id"], on))
+    db.commit()
+    return web.json_response({"ok": True})
+
+
+async def api_listen(req):
+    u = user_from_init(req.headers.get("X-Init-Data", ""))
+    if not u:
+        return err("Открой приложение из Telegram", 401)
+    tid = int((await req.json()).get("track", 0))
+    row = db.execute("select author_id from tracks where id=?", (tid,)).fetchone()
+    if row and row[0] != u["id"]:
+        db.execute("insert or ignore into plays values(?, ?)", (tid, u["id"]))
+        db.commit()
+    return web.json_response({"ok": True})
 
 
 async def api_react(req):
@@ -1090,7 +1122,7 @@ async def index(req):
 
 async def main():
     app = web.Application()
-    app.add_routes([web.get("/", index), web.get("/photo/{uid}", photo_route), web.get("/media/{kind}/{id}", media), web.post("/api/vrate", api_vrate), web.post("/api/react", api_react), web.post("/api/report", api_report), web.get("/api/admin", api_admin), web.post("/api/rep_dismiss", api_dismiss), web.post("/api/follow", api_follow), web.post("/api/rreply", api_rreply), web.get("/api/stats", api_stats), web.post("/api/avatar", api_avatar), web.get("/avatar/{uid}", avatar_route), web.post("/api/profile", api_profile), web.post("/api/review", api_review), web.post("/api/rdel", api_rdel), web.post("/api/delete", api_delete), web.get("/api/bootstrap", api_bootstrap),
+    app.add_routes([web.get("/", index), web.get("/photo/{uid}", photo_route), web.get("/media/{kind}/{id}", media), web.post("/api/vrate", api_vrate), web.post("/api/react", api_react), web.post("/api/notify", api_notify), web.post("/api/listen", api_listen), web.post("/api/report", api_report), web.get("/api/admin", api_admin), web.post("/api/rep_dismiss", api_dismiss), web.post("/api/follow", api_follow), web.post("/api/rreply", api_rreply), web.get("/api/stats", api_stats), web.post("/api/avatar", api_avatar), web.get("/avatar/{uid}", avatar_route), web.post("/api/profile", api_profile), web.post("/api/review", api_review), web.post("/api/rdel", api_rdel), web.post("/api/delete", api_delete), web.get("/api/bootstrap", api_bootstrap),
                     web.post("/api/rate", api_rate), web.post("/api/playlist", api_playlist)])
     runner = web.AppRunner(app)
     await runner.setup()
