@@ -1,6 +1,7 @@
-import asyncio, re, hashlib, hmac, html, json, os, sqlite3, time
+import asyncio, base64, re, hashlib, hmac, html, json, os, sqlite3, time
 from urllib.parse import parse_qsl
 from aiohttp import web
+from aiogram.types import FSInputFile
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import CommandStart, Command, CommandObject
 from aiogram.exceptions import TelegramBadRequest
@@ -20,6 +21,16 @@ PARTNER = "@Twixiwice"
 CHANNEL_URL = "https://t.me/new_zvuk"
 PARTNER_URL = "https://t.me/Twixiwice"
 APP_LINK = os.environ.get("MINIAPP_LINK", "https://t.me/newzvuk_bot/app")
+SC_LINKS = ["https://soundcloud.com/Twixiwice", "https://on.soundcloud.com/jrl4yy5F2aSUCzzqUO"]
+TT_LINKS = ["{TT}", "http://tiktok.com/@Twixiwice19"]
+
+
+def sc_link():  # ссылки меняются каждые сутки
+    return SC_LINKS[int(time.time()) // 86400 % 2]
+
+
+def tt_link():
+    return TT_LINKS[int(time.time()) // 86400 % 2]
 
 DATA_DIR = os.environ.get("DATA_DIR", ".")
 os.makedirs(DATA_DIR, exist_ok=True)
@@ -110,14 +121,17 @@ START_TEXT = (
     "📎 Файлы (трек и видео) не больше <b>20 МБ</b>.\n\n"
     "⚠️ <b>Что нужно сделать перед отправкой:</b>\n\n"
     "1️⃣ Подписаться на <b>«Новый звук»</b>\n"
-    "2️⃣ Подписаться на <b>канал-партнёр</b>\n\n"
+    "2️⃣ Подписаться на <b>канал-партнёр</b>\n"
+    "3️⃣ SoundCloud: {SC}\n4️⃣ TikTok: {TT}\n"
+    "<i>(пункты 3 и 4 дополнительные, бот их не проверяет)</i>\n\n"
     "После этого нажми <b>«Проверить условия»</b> 👇"
 )
 
 
 @dp.message(CommandStart())
 async def start(m: Message):
-    await m.answer(START_TEXT, parse_mode="HTML", reply_markup=conditions_kb())
+    await m.answer(START_TEXT.replace("{SC}", sc_link()).replace("{TT}", tt_link()),
+                   parse_mode="HTML", reply_markup=conditions_kb())
     await m.answer("Когда будешь готов, жми кнопку «Загрузить трек» внизу 👇", reply_markup=main_kb)
 
 
@@ -241,6 +255,13 @@ async def publish(user, msg: Message, photo=None):
         mid, mid2 = sent.message_id, None
         fid = sent.audio.file_id if sent.audio else p["file_id"]
     db.execute("update tracks set msg_id=?, msg2=?, file_id=? where id=?", (mid, mid2, fid, tid))
+    for (fol,) in db.execute("select user_id from follows where artist_id=?", (user.id,)).fetchall():
+        try:
+            await bot.send_message(fol, f"🎵 <b>Новый трек от {html.escape(author)}!</b>\n\n🎧 «{html.escape(p['title'])}»\n\n"
+                                        "<i>Заходи послушать и оценить.</i>", parse_mode="HTML",
+                                   reply_markup=open_kb(tid, "🎧 Слушать"))
+        except Exception:
+            pass
     db.commit()
     await msg.answer(
         "✅ <b>Готово! Твой трек опубликован</b>\n\n"
@@ -278,7 +299,7 @@ async def on_rate(cb: CallbackQuery):
     if not db.execute("select 1 from tracks where id=?", (tid,)).fetchone():
         await cb.answer("Этот пост устарел: трек не найден в базе бота.", show_alert=True)
         return
-    db.execute("insert or replace into votes(track_id, user_id, score) values(?, ?, ?)", (tid, cb.from_user.id, score))
+    db.execute("insert or replace into votes(track_id, user_id, score, ts) values(?, ?, ?, ?)", (tid, cb.from_user.id, score, int(time.time())))
     db.commit()
     try:
         await cb.message.edit_caption(caption=caption(tid), parse_mode="HTML", reply_markup=rating_kb(tid))
@@ -306,7 +327,7 @@ CARD_STEPS = [
     ("photo", "📷 <b>Пришли фото для карточки.</b>\nНеобязательно твоё, главное чтобы была."),
     ("bio", "🤪 <b>О себе:</b> пара предложений."),
     ("tgk", "📲 <b>Ссылка на твой тгк.</b>\nБесплатная реклама, если выложишь пост про «Новый звук»."),
-    ("sc", "🌟 <b>Ссылка на SoundCloud.</b>\nБесплатная реклама, если подпишешься: https://on.soundcloud.com/1AncI07y5ufod0bxp6"),
+    ("sc", "🌟 <b>Ссылка на SoundCloud.</b>\nБесплатная реклама, если подпишешься: {SC}"),
     ("tiktok", "1️⃣ <b>Ссылка на TikTok.</b>\nБесплатная реклама, если подписан: http://tiktok.com/@youngage11111"),
     ("ym", "🎼 <b>Яндекс Музыка:</b> ссылка, если есть."),
     ("spotify", "🎧 <b>Spotify:</b> ссылка, если есть."),
@@ -319,6 +340,26 @@ db.execute("create table if not exists vvotes(vid int, user_id int, score int, p
 db.execute("create table if not exists vstate(user_id integer primary key, track_id int)")
 db.execute("create table if not exists reacts(track_id int, user_id int, kind text, primary key(track_id, user_id))")
 db.execute("create table if not exists lstate(user_id integer primary key, track_id int)")
+db.execute("create table if not exists profiles(user_id integer primary key, nick text, status text, emoji text, theme int)")
+try:
+    db.execute("alter table profiles add column avatar int default 0")
+except sqlite3.OperationalError:
+    pass
+db.execute("create table if not exists reviews(id integer primary key autoincrement, track_id int, user_id int, name text, text text, created int)")
+db.execute("create table if not exists meta(k text primary key, v text)")
+db.execute("create table if not exists seen(user_id integer primary key, ts int, day text, streak int)")
+db.execute("create table if not exists follows(user_id int, artist_id int, primary key(user_id, artist_id))")
+db.execute("create table if not exists reports(id integer primary key autoincrement, kind text, target int, user_id int, created int, unique(kind, target, user_id))")
+db.execute("create table if not exists plists(user_id int, name text, track_id int, primary key(user_id, name, track_id))")
+for _t, _c in (("votes", "ts int"), ("reviews", "reply text"), ("reviews", "reply_ts int")):
+    try:
+        db.execute(f"alter table {_t} add column {_c}")
+    except sqlite3.OperationalError:
+        pass
+if not db.execute("select 1 from meta where k='plmig'").fetchone():
+    db.execute("insert or ignore into plists select user_id, 'Мой плейлист', track_id from playlist")
+    db.execute("insert into meta values('plmig', '1')")
+db.commit()
 db.execute("create table if not exists cstate(user_id integer primary key, i int, d text)")
 db.commit()
 
@@ -348,7 +389,7 @@ skip_card_kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=
 
 
 async def card_ask(msg, uid):
-    text = re.sub(r"<.*?>", "", CARD_STEPS[card_state[uid]["i"]][1])
+    text = re.sub(r"<.*?>", "", CARD_STEPS[card_state[uid]["i"]][1]).replace("{SC}", sc_link()).replace("{TT}", tt_link())
     await msg.answer(text, reply_markup=skip_card_kb)
 
 
@@ -525,6 +566,8 @@ async def api_vrate(req):
     u = user_from_init(req.headers.get("X-Init-Data", ""))
     if not u:
         return err("Открой приложение из Telegram", 401)
+    if too_soon(u["id"], "vrate", 2):
+        return err("Слишком часто", 429)
     b = await req.json()
     vid, score = int(b.get("vid", 0)), int(b.get("score", 0))
     row = db.execute("select author_id from vids where id=?", (vid,)).fetchone()
@@ -581,6 +624,19 @@ async def api_bootstrap(req):
     if not u:
         return err("Открой приложение из Telegram", 401)
     uid = u["id"]
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    sr = db.execute("select day, streak from seen where user_id=?", (uid,)).fetchone()
+    if not sr:
+        streak = 1
+    elif sr[0] == today:
+        streak = sr[1]
+    elif sr[0] == time.strftime("%Y-%m-%d", time.gmtime(time.time() - 86400)):
+        streak = sr[1] + 1
+    else:
+        streak = 1
+    db.execute("insert or replace into seen values(?, ?, ?, ?)", (uid, int(time.time()), today, streak))
+    db.commit()
+    follows = [r[0] for r in db.execute("select artist_id from follows where user_id=?", (uid,))]
     tracks = [{"id": r[0], "title": r[1], "aid": r[2], "d": r[3] or 0, "avg": round(r[4] or 0, 2), "n": r[5],
                "has": bool(r[6]), "cov": bool(r[7]), "ly": r[8] or ""}
               for r in db.execute("""select t.id, t.title, t.author_id, t.created,
@@ -590,7 +646,10 @@ async def api_bootstrap(req):
     keys = ("id", "name", "tg", "bio", "tgk", "sc", "tiktok", "ym", "spotify", "vk", "ig")
     artists = [{**{k: (v or "") for k, v in zip(keys, r)}, "ph": bool(r[11]), "card": bool(r[12])}
                for r in db.execute("select user_id, name, tg, bio, tgk, sc, tiktok, ym, spotify, vk, ig, photo, card from artists")]
-    pl = [r[0] for r in db.execute("select track_id from playlist where user_id=?", (uid,))]
+    plists = {}
+    for n_, t_ in db.execute("select name, track_id from plists where user_id=?", (uid,)):
+        plists.setdefault(n_, []).append(t_)
+    pl = sorted({t_ for v_ in plists.values() for t_ in v_})
     votes, rv = {}, {}
     for tid, score, *r in db.execute("select track_id, score, r1, r2, r3, r4, r5 from votes where user_id=?", (uid,)):
         votes[str(tid)], rv[str(tid)] = score, r
@@ -604,9 +663,15 @@ async def api_bootstrap(req):
               for r in db.execute("""select v.id, v.track_id, v.author_id, (select avg(score) from vvotes where vid=v.id),
                 (select count(*) from vvotes where vid=v.id) from vids v order by v.id desc limit 100""")]
     vv = {str(a): b for a, b in db.execute("select vid, score from vvotes where user_id=?", (uid,))}
+    reviews = [{"id": r[0], "tid": r[1], "uid": r[2], "name": r[3] or "Слушатель", "text": r[4], "d": r[5], "reply": r[6] or ""}
+               for r in db.execute("select id, track_id, user_id, name, text, created, reply from reviews order by id desc limit 300")]
+    pr = db.execute("select nick, status, emoji, theme, avatar from profiles where user_id=?", (uid,)).fetchone()
+    profile = {"nick": pr[0] or "", "status": pr[1] or "", "emoji": pr[2] or "", "theme": pr[3] or 0, "avatar": pr[4] or 0} if pr else \
+              {"nick": "", "status": "", "emoji": "", "theme": 0, "avatar": 0}
     return web.json_response({"me": {"aid": uid, "admin": await is_admin(uid)}, "tracks": tracks, "artists": artists, "playlist": pl, "votes": votes,
                               "rv": rv, "rc": rc, "liked": liked, "matches": sorted(liked_me & i_liked),
-                              "videos": videos, "vv": vv})
+                              "videos": videos, "vv": vv, "reviews": reviews, "profile": profile, "plists": plists, "follows": follows,
+                              "app": APP_LINK, "streak": streak})
 
 
 async def notify_author(author_id, tid):
@@ -626,6 +691,8 @@ async def api_rate(req):
     u = user_from_init(req.headers.get("X-Init-Data", ""))
     if not u:
         return err("Открой приложение из Telegram", 401)
+    if too_soon(u["id"], "rate", 4):
+        return err("Слишком часто. Подожди пару секунд", 429)
     b = await req.json()
     tid = int(b.get("track", 0))
     r = [min(10.0, max(1.0, float(x))) for x in b.get("r", [])]
@@ -637,8 +704,8 @@ async def api_rate(req):
     if len(r) != 5:
         return err("Оцени все пять критериев", 400)
     score = round(sum(r) / 5, 1)
-    db.execute("insert or replace into votes(track_id, user_id, score, r1, r2, r3, r4, r5) values(?, ?, ?, ?, ?, ?, ?, ?)",
-               (tid, u["id"], score, *r))
+    db.execute("insert or replace into votes(track_id, user_id, score, r1, r2, r3, r4, r5, ts) values(?, ?, ?, ?, ?, ?, ?, ?, ?)",
+               (tid, u["id"], score, *r, int(time.time())))
     db.commit()
     avg, n = db.execute("select avg(score), count(*) from votes where track_id=?", (tid,)).fetchone()
     if row[1]:
@@ -649,6 +716,95 @@ async def api_rate(req):
             print("Не обновилась подпись:", e)
     await notify_author(row[0], tid)
     return web.json_response({"avg": round(avg, 2), "n": n, "score": score})
+
+
+async def api_review(req):
+    u = user_from_init(req.headers.get("X-Init-Data", ""))
+    if not u:
+        return err("Открой приложение из Telegram", 401)
+    if too_soon(u["id"], "review", 15):
+        return err("Слишком часто. Подожди несколько секунд", 429)
+    b = await req.json()
+    tid, text = int(b.get("track", 0)), (b.get("text") or "").strip()[:500]
+    row = db.execute("select author_id, title from tracks where id=?", (tid,)).fetchone()
+    if not row:
+        return err("Трек не найден", 404)
+    if row[0] == u["id"]:
+        return err("К своему треку отзыв написать нельзя", 403)
+    if not text:
+        return err("Напиши текст отзыва", 400)
+    pr = db.execute("select nick from profiles where user_id=?", (u["id"],)).fetchone()
+    name = (pr and pr[0]) or u.get("first_name") or u.get("username") or "Слушатель"
+    db.execute("insert into reviews(track_id, user_id, name, text, created) values(?, ?, ?, ?, ?)",
+               (tid, u["id"], name, text, int(time.time())))
+    db.commit()
+    try:
+        await bot.send_message(
+            row[0], f"💬 <b>Новый отзыв на ваш трек!</b>\n\n🎧 «{html.escape(row[1])}»\n\n"
+                    "<i>Зайдите в приложение, чтобы прочитать.</i>", parse_mode="HTML",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(text="📖 Читать отзыв", url=f"{APP_LINK}?startapp=rate_{tid}")]]))
+    except Exception as e:
+        print("Уведомление об отзыве не доставлено:", repr(e))
+    return web.json_response({"ok": True})
+
+
+async def api_rdel(req):
+    u = user_from_init(req.headers.get("X-Init-Data", ""))
+    if not u:
+        return err("Открой приложение из Telegram", 401)
+    rid = int((await req.json()).get("id", 0))
+    row = db.execute("select user_id from reviews where id=?", (rid,)).fetchone()
+    if not row:
+        return err("Отзыв не найден", 404)
+    if row[0] != u["id"] and not await is_admin(u["id"]):
+        return err("Удалять можно только свои отзывы", 403)
+    db.execute("delete from reviews where id=?", (rid,))
+    db.commit()
+    return web.json_response({"ok": True})
+
+
+async def api_profile(req):
+    u = user_from_init(req.headers.get("X-Init-Data", ""))
+    if not u:
+        return err("Открой приложение из Telegram", 401)
+    b = await req.json()
+    theme = int(b.get("theme", 0))
+    db.execute("""insert into profiles(user_id, nick, status, emoji, theme) values(?, ?, ?, ?, ?)
+                  on conflict(user_id) do update set nick=excluded.nick, status=excluded.status,
+                  emoji=excluded.emoji, theme=excluded.theme""",
+               (u["id"], (b.get("nick") or "").strip()[:24], (b.get("status") or "").strip()[:60],
+                (b.get("emoji") or "")[:8], theme if 0 <= theme <= 5 else 0))
+    db.commit()
+    return web.json_response({"ok": True})
+
+
+async def api_avatar(req):
+    u = user_from_init(req.headers.get("X-Init-Data", ""))
+    if not u:
+        return err("Открой приложение из Telegram", 401)
+    data = (await req.json()).get("data", "")
+    try:
+        raw = base64.b64decode(data.split(",", 1)[-1])
+    except Exception:
+        return err("Не удалось прочитать фото", 400)
+    if len(raw) > 400_000 or raw[:2] != b"\xff\xd8":
+        return err("Нужно фото в формате JPEG до 400 КБ", 400)
+    os.makedirs(os.path.join(DATA_DIR, "avatars"), exist_ok=True)
+    with open(os.path.join(DATA_DIR, "avatars", f"{u['id']}.jpg"), "wb") as f:
+        f.write(raw)
+    v = int(time.time())
+    db.execute("insert into profiles(user_id, avatar) values(?, ?) on conflict(user_id) do update set avatar=excluded.avatar",
+               (u["id"], v))
+    db.commit()
+    return web.json_response({"ok": True, "v": v})
+
+
+async def avatar_route(req):
+    path = os.path.join(DATA_DIR, "avatars", f"{int(req.match_info['uid'])}.jpg")
+    if not os.path.exists(path):
+        return web.Response(status=404)
+    return web.FileResponse(path, headers={"Cache-Control": "public, max-age=86400"})
 
 
 async def api_react(req):
@@ -673,12 +829,17 @@ async def api_playlist(req):
         return err("Открой приложение из Telegram", 401)
     b = await req.json()
     tid = int(b.get("track", 0))
+    name = (b.get("name") or "Мой плейлист").strip()[:30] or "Мой плейлист"
     if not db.execute("select 1 from tracks where id=?", (tid,)).fetchone():
         return err("Трек не найден", 404)
     if b.get("on"):
-        db.execute("insert or ignore into playlist values(?, ?)", (u["id"], tid))
+        cnt = db.execute("select count(distinct name) from plists where user_id=?", (u["id"],)).fetchone()[0]
+        known = db.execute("select 1 from plists where user_id=? and name=?", (u["id"], name)).fetchone()
+        if cnt >= 20 and not known:
+            return err("Не больше 20 плейлистов", 400)
+        db.execute("insert or ignore into plists values(?, ?, ?)", (u["id"], name, tid))
     else:
-        db.execute("delete from playlist where user_id=? and track_id=?", (u["id"], tid))
+        db.execute("delete from plists where user_id=? and name=? and track_id=?", (u["id"], name, tid))
     db.commit()
     return web.json_response({"ok": True})
 
@@ -705,7 +866,7 @@ async def api_delete(req):
     for v in vids:
         db.execute("delete from vvotes where vid=?", (v,))
     for q in ("delete from vids where track_id=?", "delete from votes where track_id=?",
-              "delete from playlist where track_id=?", "delete from tracks where id=?"):
+              "delete from playlist where track_id=?", "delete from plists where track_id=?", "delete from reviews where track_id=?", "delete from tracks where id=?"):
         db.execute(q, (tid,))
     db.commit()
     for name in [f"audio{tid}.mp3"] + [f"video{v}.mp4" for v in vids]:
@@ -716,6 +877,212 @@ async def api_delete(req):
     return web.json_response({"ok": True, "channel": channel_ok})
 
 
+LAST = {}
+
+
+def too_soon(uid, kind, sec):
+    now = time.time()
+    if now - LAST.get((uid, kind), 0) < sec:
+        return True
+    LAST[(uid, kind)] = now
+    return False
+
+
+def open_kb(tid, text="📖 Открыть"):
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=text, url=f"{APP_LINK}?startapp=rate_{tid}")]])
+
+
+async def admin_ids():
+    try:
+        return [a.user.id for a in await bot.get_chat_administrators(CHANNEL_ID) if not a.user.is_bot]
+    except Exception as e:
+        print("Не удалось получить админов:", repr(e))
+        return []
+
+
+async def api_report(req):
+    u = user_from_init(req.headers.get("X-Init-Data", ""))
+    if not u:
+        return err("Открой приложение из Telegram", 401)
+    if too_soon(u["id"], "report", 3):
+        return err("Слишком часто", 429)
+    b = await req.json()
+    kind, rid = b.get("kind"), int(b.get("id", 0))
+    if kind == "track":
+        row = db.execute("select title, author from tracks where id=?", (rid,)).fetchone()
+        if not row:
+            return err("Трек не найден", 404)
+        info, tid = f"🎵 «{row[0]}» ({row[1]})", rid
+    elif kind == "review":
+        row = db.execute("select r.text, r.track_id, t.title from reviews r join tracks t on t.id=r.track_id where r.id=?", (rid,)).fetchone()
+        if not row:
+            return err("Отзыв не найден", 404)
+        info, tid = f"💬 «{row[0][:200]}» к треку «{row[2]}»", row[1]
+    else:
+        return err("Неверный запрос", 400)
+    try:
+        db.execute("insert into reports(kind, target, user_id, created) values(?, ?, ?, ?)", (kind, rid, u["id"], int(time.time())))
+        db.commit()
+    except sqlite3.IntegrityError:
+        return err("Вы уже отправляли жалобу", 409)
+    for aid in await admin_ids():
+        try:
+            await bot.send_message(aid, "🚩 <b>Жалоба</b>\n\n" + html.escape(info) +
+                                   "\n\n<i>Приложение: Профиль → Панель администратора.</i>",
+                                   parse_mode="HTML", reply_markup=open_kb(tid, "📖 Открыть трек"))
+        except Exception:
+            pass
+    return web.json_response({"ok": True})
+
+
+async def api_admin(req):
+    u = user_from_init(req.headers.get("X-Init-Data", ""))
+    if not u or not await is_admin(u["id"]):
+        return err("Только для администраторов", 403)
+    q = lambda sql, *a: db.execute(sql, a).fetchone()[0]
+    stats = {"tracks": q("select count(*) from tracks"), "votes": q("select count(*) from votes"),
+             "users": q("select count(*) from seen"), "active": q("select count(*) from seen where ts>?", int(time.time()) - 604800)}
+    reps = []
+    for kind, target, n in db.execute("select kind, target, count(*) from reports group by kind, target order by max(created) desc limit 30").fetchall():
+        if kind == "track":
+            r = db.execute("select title from tracks where id=?", (target,)).fetchone()
+            txt, tid = (f"«{r[0]}»" if r else None), target
+        else:
+            r = db.execute("select text, track_id from reviews where id=?", (target,)).fetchone()
+            txt, tid = (r[0][:120] if r else None), (r[1] if r else 0)
+        if txt is None:
+            db.execute("delete from reports where kind=? and target=?", (kind, target))
+            continue
+        reps.append({"kind": kind, "id": target, "n": n, "txt": txt, "tid": tid})
+    db.commit()
+    return web.json_response({"stats": stats, "reports": reps})
+
+
+async def api_dismiss(req):
+    u = user_from_init(req.headers.get("X-Init-Data", ""))
+    if not u or not await is_admin(u["id"]):
+        return err("Только для администраторов", 403)
+    b = await req.json()
+    db.execute("delete from reports where kind=? and target=?", (b.get("kind"), int(b.get("id", 0))))
+    db.commit()
+    return web.json_response({"ok": True})
+
+
+async def api_follow(req):
+    u = user_from_init(req.headers.get("X-Init-Data", ""))
+    if not u:
+        return err("Открой приложение из Telegram", 401)
+    b = await req.json()
+    aid = int(b.get("artist", 0))
+    if aid == u["id"]:
+        return err("Нельзя следить за собой", 400)
+    if b.get("on"):
+        db.execute("insert or ignore into follows values(?, ?)", (u["id"], aid))
+    else:
+        db.execute("delete from follows where user_id=? and artist_id=?", (u["id"], aid))
+    db.commit()
+    return web.json_response({"ok": True})
+
+
+async def api_rreply(req):
+    u = user_from_init(req.headers.get("X-Init-Data", ""))
+    if not u:
+        return err("Открой приложение из Telegram", 401)
+    b = await req.json()
+    rid, text = int(b.get("id", 0)), (b.get("text") or "").strip()[:300]
+    row = db.execute("select r.user_id, r.track_id, t.author_id, t.title from reviews r join tracks t on t.id=r.track_id where r.id=?", (rid,)).fetchone()
+    if not row:
+        return err("Отзыв не найден", 404)
+    if row[2] != u["id"]:
+        return err("Отвечать может только автор трека", 403)
+    if not text:
+        return err("Напиши текст ответа", 400)
+    db.execute("update reviews set reply=?, reply_ts=? where id=?", (text, int(time.time()), rid))
+    db.commit()
+    try:
+        await bot.send_message(row[0], f"↩️ <b>Автор ответил на ваш отзыв!</b>\n\n🎧 «{html.escape(row[3])}»", parse_mode="HTML",
+                               reply_markup=open_kb(row[1], "📖 Читать ответ"))
+    except Exception as e:
+        print("Уведомление об ответе не доставлено:", repr(e))
+    return web.json_response({"ok": True})
+
+
+async def api_stats(req):
+    u = user_from_init(req.headers.get("X-Init-Data", ""))
+    if not u:
+        return err("Открой приложение из Telegram", 401)
+    uid, mine = u["id"], "select id from tracks where author_id=?"
+    r = db.execute(f"select count(*), avg(r1), avg(r2), avg(r3), avg(r4), avg(r5) from votes where track_id in ({mine})", (uid,)).fetchone()
+    base = int(time.time()) // 86400 * 86400
+    days = [db.execute(f"select count(*) from votes where track_id in ({mine}) and ts>=? and ts<?",
+                       (uid, base - i * 86400, base - i * 86400 + 86400)).fetchone()[0] for i in range(6, -1, -1)]
+    return web.json_response({"total": r[0], "crit": [round(x or 0, 1) for x in r[1:]], "days": days})
+
+
+async def post_top(sec, title, n):
+    rows = db.execute("""select t.id, t.title, t.author, avg(v.score), count(v.score) from tracks t
+                         join votes v on v.track_id=t.id where t.created>=? group by t.id""", (int(time.time()) - sec,)).fetchall()
+    if not rows:
+        return
+    c = sum(r[3] for r in rows) / len(rows)
+    rows.sort(key=lambda r: -((r[4] * r[3] + 3 * c) / (r[4] + 3)))
+    medals = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣"]
+    lines = [f"{medals[i]} {html.escape(r[1])}\n🎤 {html.escape(r[2] or '')}  📊 {r[3]:.1f} ({r[4]})" for i, r in enumerate(rows[:n])]
+    await bot.send_message(CHANNEL_ID, f"<b>✦ {title} ✦\n\n" + "\n\n".join(lines) + "\n\n🔥 Оценивай в приложении ↓</b>",
+                           parse_mode="HTML", reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                               InlineKeyboardButton(text="🎧 Открыть приложение", url=APP_LINK)]]))
+
+
+async def do_backup():
+    tmp = os.path.join(DATA_DIR, "backup.db")
+    dst = sqlite3.connect(tmp)
+    db.backup(dst)
+    dst.close()
+    for aid in await admin_ids():
+        try:
+            await bot.send_document(
+                aid, FSInputFile(tmp, filename=f"novyi-zvuk-backup-{time.strftime('%Y-%m-%d')}.db"),
+                caption="🗄 <b>Резервная копия базы данных «Новый звук»</b>\n\nЭто автоматическая резервная копия. "
+                        "Сохрани файл: из него можно восстановить треки, оценки и профили.", parse_mode="HTML")
+        except Exception as e:
+            print("Не удалось отправить копию:", repr(e))
+
+
+async def tick():
+    now = time.gmtime()
+    today = time.strftime("%Y-%m-%d", now)
+
+    def todo(key):
+        r = db.execute("select v from meta where k=?", (key,)).fetchone()
+        if r and r[0] == today:
+            return False
+        db.execute("insert or replace into meta values(?, ?)", (key, today))
+        db.commit()
+        return True
+    if now.tm_hour >= 3 and todo("backup"):
+        await do_backup()
+    if now.tm_hour >= 18 and todo("daytop"):
+        await post_top(86400, "ТОП ДНЯ", 3)
+    if now.tm_wday == 6 and now.tm_hour >= 18 and todo("weektop"):
+        await post_top(604800, "ТОП НЕДЕЛИ", 5)
+
+
+async def scheduler():
+    while True:
+        try:
+            await tick()
+        except Exception as e:
+            print("Ошибка планировщика:", repr(e))
+        await asyncio.sleep(300)
+
+
+@dp.message(Command("backup"))
+async def backup_cmd(m: Message):
+    if await is_admin(m.from_user.id):
+        await do_backup()
+        await m.answer("🗄 Резервная копия отправлена администраторам.")
+
+
 async def index(req):
     return web.FileResponse(os.path.join(os.path.dirname(os.path.abspath(__file__)), "miniapp", "index.html"),
                             headers={"Cache-Control": "no-store"})
@@ -723,11 +1090,12 @@ async def index(req):
 
 async def main():
     app = web.Application()
-    app.add_routes([web.get("/", index), web.get("/photo/{uid}", photo_route), web.get("/media/{kind}/{id}", media), web.post("/api/vrate", api_vrate), web.post("/api/react", api_react), web.post("/api/delete", api_delete), web.get("/api/bootstrap", api_bootstrap),
+    app.add_routes([web.get("/", index), web.get("/photo/{uid}", photo_route), web.get("/media/{kind}/{id}", media), web.post("/api/vrate", api_vrate), web.post("/api/react", api_react), web.post("/api/report", api_report), web.get("/api/admin", api_admin), web.post("/api/rep_dismiss", api_dismiss), web.post("/api/follow", api_follow), web.post("/api/rreply", api_rreply), web.get("/api/stats", api_stats), web.post("/api/avatar", api_avatar), web.get("/avatar/{uid}", avatar_route), web.post("/api/profile", api_profile), web.post("/api/review", api_review), web.post("/api/rdel", api_rdel), web.post("/api/delete", api_delete), web.get("/api/bootstrap", api_bootstrap),
                     web.post("/api/rate", api_rate), web.post("/api/playlist", api_playlist)])
     runner = web.AppRunner(app)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", int(os.environ.get("PORT", 3000))).start()
+    bg = asyncio.create_task(scheduler())
     await asyncio.sleep(10)  # даём старой копии бота завершиться при обновлении
     await dp.start_polling(bot)
 
