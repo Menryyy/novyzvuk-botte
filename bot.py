@@ -1,7 +1,7 @@
 import asyncio, base64, re, hashlib, hmac, html, json, os, sqlite3, time
 from urllib.parse import parse_qsl
 from aiohttp import web
-from aiogram.types import FSInputFile
+from aiogram.types import FSInputFile, WebAppInfo, InputMediaPhoto
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import CommandStart, Command, CommandObject
 from aiogram.exceptions import TelegramBadRequest
@@ -22,7 +22,23 @@ CHANNEL_URL = "https://t.me/new_zvuk"
 PARTNER_URL = "https://t.me/Twixiwice"
 APP_LINK = os.environ.get("MINIAPP_LINK", "https://t.me/newzvuk_bot/app")
 SC_LINKS = ["https://soundcloud.com/Twixiwice", "https://on.soundcloud.com/jrl4yy5F2aSUCzzqUO"]
-TT_LINKS = ["{TT}", "http://tiktok.com/@Twixiwice19"]
+TT_LINKS = ["https://www.tiktok.com/@twixiwice?_r=1&_t=ZS-9C5CFg5fUfd", "http://tiktok.com/@Twixiwice19"]
+BOT_LINK = APP_LINK.rsplit("/", 1)[0]
+WEBAPP_URL = os.environ.get("WEBAPP_URL", "https://bot-1796513661-2527-menryy.bothost.tech")
+MIN_RATES = 5
+
+
+def need_rates(uid):
+    n = db.execute("select count(*) from votes where user_id=? and r1 is not null", (uid,)).fetchone()[0]
+    return max(0, MIN_RATES - n)
+
+
+NEED_KB = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="🎧 Слушать и оценивать", url=APP_LINK)]])
+
+
+def need_text(n):
+    return ("🔒 <b>Сначала оцени чужие треки</b>\n\nЧтобы отправить свой трек на оценку, нужно послушать и оценить "
+            f"{MIN_RATES} треков в приложении. Осталось: <b>{n}</b>.")
 
 
 def sc_link():  # ссылки меняются каждые сутки
@@ -39,7 +55,7 @@ db.execute("create table if not exists tracks(id integer primary key autoincreme
 db.execute("create table if not exists votes(track_id int, user_id int, score int, primary key(track_id, user_id))")
 db.execute("create table if not exists playlist(user_id int, track_id int, primary key(user_id, track_id))")
 db.execute("create table if not exists artists(user_id integer primary key, name text, tg text, bio text default '', sc text default '')")
-for col in ("author_id int", "file_id text", "msg_id int", "created int", "msg2 int", "cover text", "lyrics text"):
+for col in ("author_id int", "file_id text", "msg_id int", "created int", "msg2 int", "cover text", "lyrics text", "cover_v int"):
     try:
         db.execute(f"alter table tracks add column {col}")
     except sqlite3.OperationalError:
@@ -69,11 +85,14 @@ def rating_kb(tid: int) -> InlineKeyboardMarkup:
     aid = (db.execute("select author_id from tracks where id=?", (tid,)).fetchone() or [0])[0] or 0
     link = lambda t, p: InlineKeyboardButton(text=t, url=f"{APP_LINK}?startapp={p}")
     return InlineKeyboardMarkup(inline_keyboard=[btns[:5], btns[5:], [
-        link("👤 Музыкант", f"artist_{aid}"), link("➕ Плейлист", f"playlist_{tid}")]])
+        link("👤 Музыкант", f"artist_{aid}"), link("➕ Плейлист", f"playlist_{tid}")],
+        [InlineKeyboardButton(text="🤖 Перейти в бота", url=BOT_LINK)],
+        [link("⭐ Оценить в приложении", f"rate_{tid}")]])
 
 
 def conditions_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🎧 Открыть приложение", url=APP_LINK)],
         [InlineKeyboardButton(text="📢 Подписаться на «Новый звук»", url=CHANNEL_URL)],
         [InlineKeyboardButton(text="🤝 Подписаться на канал-партнёр", url=PARTNER_URL)],
         [InlineKeyboardButton(text="🔍 Проверить условия", callback_data="check")],
@@ -85,7 +104,7 @@ CARD_BTN = "🎤 Карточка артиста"
 VIDEO_BTN = "🎬 Лирик-видео"
 TEXT_BTN = "📝 Текст песни"
 main_kb = ReplyKeyboardMarkup(
-    keyboard=[[KeyboardButton(text=UPLOAD_BTN), KeyboardButton(text=CARD_BTN)], [KeyboardButton(text=VIDEO_BTN), KeyboardButton(text=TEXT_BTN)]], resize_keyboard=True)
+    keyboard=[[KeyboardButton(text="🎧 Открыть приложение", web_app=WebAppInfo(url=WEBAPP_URL))], [KeyboardButton(text=UPLOAD_BTN), KeyboardButton(text=CARD_BTN)], [KeyboardButton(text=VIDEO_BTN), KeyboardButton(text=TEXT_BTN)]], resize_keyboard=True)
 
 skip_kb = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="⏭ ПРОПУСТИТЬ", callback_data="skip")]])
@@ -122,15 +141,16 @@ START_TEXT = (
     "⚠️ <b>Что нужно сделать перед отправкой:</b>\n\n"
     "1️⃣ Подписаться на <b>«Новый звук»</b>\n"
     "2️⃣ Подписаться на <b>канал-партнёр</b>\n"
-    "3️⃣ SoundCloud: {SC}\n4️⃣ TikTok: {TT}\n"
-    "<i>(пункты 3 и 4 дополнительные, бот их не проверяет)</i>\n\n"
+    "3️⃣ Послушать и оценить <b>5 треков</b> в приложении\n"
+    "4️⃣ SoundCloud: {SC}\n5️⃣ TikTok: {TT}\n"
+    "<i>(пункты 4 и 5 дополнительные, бот их не проверяет)</i>\n\n"
     "После этого нажми <b>«Проверить условия»</b> 👇"
 )
 
 
 @dp.message(CommandStart())
 async def start(m: Message):
-    await m.answer(START_TEXT.replace("{SC}", sc_link()).replace("{TT}", tt_link()),
+    await m.answer(START_TEXT.replace("{SC}", html.escape(sc_link())).replace("{TT}", html.escape(tt_link())),
                    parse_mode="HTML", reply_markup=conditions_kb())
     await m.answer("Когда будешь готов, жми кнопку «Загрузить трек» внизу 👇", reply_markup=main_kb)
 
@@ -157,7 +177,11 @@ async def on_upload(m: Message):
             parse_mode="HTML", reply_markup=conditions_kb(),
         )
     else:
-        await m.answer("🎧 <b>Отправь мне свой трек аудиофайлом</b>\n📎 Максимальный размер: 20 МБ.", parse_mode="HTML", reply_markup=main_kb)
+        need = need_rates(m.from_user.id)
+        if need and not await is_admin(m.from_user.id):
+            await m.answer(need_text(need), parse_mode="HTML", reply_markup=NEED_KB)
+        else:
+            await m.answer("🎧 <b>Отправь мне свой трек аудиофайлом</b>\n📎 Максимальный размер: 20 МБ.", parse_mode="HTML", reply_markup=main_kb)
 
 
 @dp.message(F.audio)
@@ -169,6 +193,10 @@ async def on_audio(m: Message):
             "Потом нажми «Проверить условия» и отправь трек ещё раз 👇",
             parse_mode="HTML", reply_markup=conditions_kb(),
         )
+        return
+    need = need_rates(m.from_user.id)
+    if need and not await is_admin(m.from_user.id):
+        await m.answer(need_text(need), parse_mode="HTML", reply_markup=NEED_KB)
         return
     a = m.audio
     if (a.file_size or 0) > 20 * 1024 * 1024:
@@ -328,7 +356,7 @@ CARD_STEPS = [
     ("bio", "🤪 <b>О себе:</b> пара предложений."),
     ("tgk", "📲 <b>Ссылка на твой тгк.</b>\nБесплатная реклама, если выложишь пост про «Новый звук»."),
     ("sc", "🌟 <b>Ссылка на SoundCloud.</b>\nБесплатная реклама, если подпишешься: {SC}"),
-    ("tiktok", "1️⃣ <b>Ссылка на TikTok.</b>\nБесплатная реклама, если подписан: http://tiktok.com/@youngage11111"),
+    ("tiktok", "1️⃣ <b>Ссылка на TikTok.</b>\nБесплатная реклама, если подписан: {TT}"),
     ("ym", "🎼 <b>Яндекс Музыка:</b> ссылка, если есть."),
     ("spotify", "🎧 <b>Spotify:</b> ссылка, если есть."),
     ("vk", "💜 <b>VK:</b> ссылка, если есть."),
@@ -555,6 +583,9 @@ async def media(req):
     r = db.execute(q[kind], (mid,)).fetchone()
     if not r or not r[0]:
         return web.Response(status=404)
+    if kind == "cover" and r[0] == "local":
+        lp = os.path.join(DATA_DIR, "covers", f"{mid}.jpg")
+        return web.FileResponse(lp, headers={"Cache-Control": "public, max-age=31536000"}) if os.path.exists(lp) else web.Response(status=404)
     path = os.path.join(DATA_DIR, "cache", f"{kind}{mid}." + {"audio": "mp3", "video": "mp4", "cover": "jpg"}[kind])
     if not os.path.exists(path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -643,10 +674,10 @@ async def api_bootstrap(req):
     db.commit()
     follows = [r[0] for r in db.execute("select artist_id from follows where user_id=?", (uid,))]
     tracks = [{"id": r[0], "title": r[1], "aid": r[2], "d": r[3] or 0, "avg": round(r[4] or 0, 2), "n": r[5],
-               "has": bool(r[6]), "cov": bool(r[7]), "ly": r[8] or ""}
+               "has": bool(r[6]), "cov": bool(r[7]), "ly": r[8] or "", "cv": r[9] or 0}
               for r in db.execute("""select t.id, t.title, t.author_id, t.created,
                 (select avg(score) from votes where track_id=t.id), (select count(*) from votes where track_id=t.id),
-                t.file_id is not null, t.cover is not null, t.lyrics
+                t.file_id is not null, t.cover is not null, t.lyrics, t.cover_v
                 from tracks t join artists a on a.user_id=t.author_id order by t.id desc limit 300""")]
     keys = ("id", "name", "tg", "bio", "tgk", "sc", "tiktok", "ym", "spotify", "vk", "ig")
     artists = [{**{k: (v or "") for k, v in zip(keys, r)}, "ph": bool(r[11]), "card": bool(r[12])}
@@ -837,6 +868,65 @@ async def api_listen(req):
         db.execute("insert or ignore into plays values(?, ?)", (tid, u["id"]))
         db.commit()
     return web.json_response({"ok": True})
+
+
+async def api_tedit(req):
+    u = user_from_init(req.headers.get("X-Init-Data", ""))
+    if not u:
+        return err("Открой приложение из Telegram", 401)
+    b = await req.json()
+    tid = int(b.get("track", 0))
+    row = db.execute("select author_id, msg_id, title from tracks where id=?", (tid,)).fetchone()
+    if not row:
+        return err("Трек не найден", 404)
+    if row[0] != u["id"] and not await is_admin(u["id"]):
+        return err("Редактировать можно только свои треки", 403)
+    title, lyrics = (b.get("title") or "").strip()[:100], (b.get("lyrics") or "").strip()[:5000]
+    if not title:
+        return err("Название не может быть пустым", 400)
+    db.execute("update tracks set title=?, lyrics=? where id=?", (title, lyrics or None, tid))
+    db.commit()
+    if row[1] and title != row[2]:
+        try:
+            await bot.edit_message_caption(chat_id=CHANNEL_ID, message_id=row[1], caption=caption(tid),
+                                           parse_mode="HTML", reply_markup=rating_kb(tid))
+        except Exception as e:
+            print("Не обновилась подпись:", e)
+    return web.json_response({"ok": True})
+
+
+async def api_cover(req):
+    u = user_from_init(req.headers.get("X-Init-Data", ""))
+    if not u:
+        return err("Открой приложение из Telegram", 401)
+    b = await req.json()
+    tid = int(b.get("track", 0))
+    row = db.execute("select author_id, msg_id, msg2 from tracks where id=?", (tid,)).fetchone()
+    if not row:
+        return err("Трек не найден", 404)
+    if row[0] != u["id"] and not await is_admin(u["id"]):
+        return err("Менять обложку можно только у своих треков", 403)
+    try:
+        raw = base64.b64decode((b.get("data") or "").split(",", 1)[-1])
+    except Exception:
+        return err("Не удалось прочитать фото", 400)
+    if len(raw) > 700_000 or raw[:2] != b"\xff\xd8":
+        return err("Нужно фото в формате JPEG до 700 КБ", 400)
+    os.makedirs(os.path.join(DATA_DIR, "covers"), exist_ok=True)
+    with open(os.path.join(DATA_DIR, "covers", f"{tid}.jpg"), "wb") as f:
+        f.write(raw)
+    v = int(time.time())
+    db.execute("update tracks set cover='local', cover_v=? where id=?", (v, tid))
+    db.commit()
+    if row[2] and row[1]:  # в канале пост с фото: обновляем и его
+        try:
+            await bot.edit_message_media(chat_id=CHANNEL_ID, message_id=row[1],
+                                         media=InputMediaPhoto(media=BufferedInputFile(raw, "cover.jpg"),
+                                                               caption=caption(tid), parse_mode="HTML"),
+                                         reply_markup=rating_kb(tid))
+        except Exception as e:
+            print("Не обновилась обложка в канале:", e)
+    return web.json_response({"ok": True, "v": v})
 
 
 async def api_react(req):
@@ -1122,7 +1212,7 @@ async def index(req):
 
 async def main():
     app = web.Application()
-    app.add_routes([web.get("/", index), web.get("/photo/{uid}", photo_route), web.get("/media/{kind}/{id}", media), web.post("/api/vrate", api_vrate), web.post("/api/react", api_react), web.post("/api/notify", api_notify), web.post("/api/listen", api_listen), web.post("/api/report", api_report), web.get("/api/admin", api_admin), web.post("/api/rep_dismiss", api_dismiss), web.post("/api/follow", api_follow), web.post("/api/rreply", api_rreply), web.get("/api/stats", api_stats), web.post("/api/avatar", api_avatar), web.get("/avatar/{uid}", avatar_route), web.post("/api/profile", api_profile), web.post("/api/review", api_review), web.post("/api/rdel", api_rdel), web.post("/api/delete", api_delete), web.get("/api/bootstrap", api_bootstrap),
+    app.add_routes([web.get("/", index), web.get("/photo/{uid}", photo_route), web.get("/media/{kind}/{id}", media), web.post("/api/vrate", api_vrate), web.post("/api/react", api_react), web.post("/api/tedit", api_tedit), web.post("/api/cover", api_cover), web.post("/api/notify", api_notify), web.post("/api/listen", api_listen), web.post("/api/report", api_report), web.get("/api/admin", api_admin), web.post("/api/rep_dismiss", api_dismiss), web.post("/api/follow", api_follow), web.post("/api/rreply", api_rreply), web.get("/api/stats", api_stats), web.post("/api/avatar", api_avatar), web.get("/avatar/{uid}", avatar_route), web.post("/api/profile", api_profile), web.post("/api/review", api_review), web.post("/api/rdel", api_rdel), web.post("/api/delete", api_delete), web.get("/api/bootstrap", api_bootstrap),
                     web.post("/api/rate", api_rate), web.post("/api/playlist", api_playlist)])
     runner = web.AppRunner(app)
     await runner.setup()
