@@ -103,8 +103,9 @@ UPLOAD_BTN = "🎵 Загрузить трек"
 CARD_BTN = "🎤 Карточка артиста"
 VIDEO_BTN = "🎬 Лирик-видео"
 TEXT_BTN = "📝 Текст песни"
+OPEN_BTN = "🎧 Открыть приложение"
 main_kb = ReplyKeyboardMarkup(
-    keyboard=[[KeyboardButton(text="🎧 Открыть приложение", web_app=WebAppInfo(url=WEBAPP_URL))], [KeyboardButton(text=UPLOAD_BTN), KeyboardButton(text=CARD_BTN)], [KeyboardButton(text=VIDEO_BTN), KeyboardButton(text=TEXT_BTN)]], resize_keyboard=True)
+    keyboard=[[KeyboardButton(text=OPEN_BTN)], [KeyboardButton(text=UPLOAD_BTN), KeyboardButton(text=CARD_BTN)], [KeyboardButton(text=VIDEO_BTN), KeyboardButton(text=TEXT_BTN)]], resize_keyboard=True)
 
 skip_kb = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="⏭ ПРОПУСТИТЬ", callback_data="skip")]])
@@ -143,7 +144,7 @@ START_TEXT = (
     "2️⃣ Подписаться на <b>канал-партнёр</b>\n"
     "3️⃣ Послушать и оценить <b>5 треков</b> в приложении\n"
     "4️⃣ SoundCloud: {SC}\n5️⃣ TikTok: {TT}\n"
-    "<i>(пункты 4 и 5 дополнительные, бот их не проверяет)</i>\n\n"
+    "\n"
     "После этого нажми <b>«Проверить условия»</b> 👇"
 )
 
@@ -227,7 +228,7 @@ async def ask_cover(msg):
 
 
 @dp.message(F.text, lambda m: m.from_user.id in pending and pending[m.from_user.id].get("step") == "title"
-            and m.text not in (UPLOAD_BTN, CARD_BTN, VIDEO_BTN, TEXT_BTN))
+            and m.text not in (UPLOAD_BTN, CARD_BTN, VIDEO_BTN, TEXT_BTN, OPEN_BTN))
 async def on_title(m: Message):
     p = pending[m.from_user.id]
     p["title"] = p["raw_title"] = m.text.strip()[:100]
@@ -547,6 +548,13 @@ async def video_in(m: Message):
                    parse_mode="HTML", reply_markup=main_kb)
 
 
+@dp.message(F.text == OPEN_BTN)
+async def open_app(m: Message):
+    await m.answer("🎧 <b>Нажми кнопку ниже, чтобы открыть приложение</b>", parse_mode="HTML",
+                   reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                       InlineKeyboardButton(text="🎧 Открыть «Новый звук»", url=APP_LINK)]]))
+
+
 @dp.message(F.text == TEXT_BTN)
 async def text_start(m: Message):
     rows = db.execute("select id, title from tracks where author_id=? order by id desc limit 12", (m.from_user.id,)).fetchall()
@@ -754,7 +762,8 @@ async def api_rate(req):
             await bot.edit_message_caption(chat_id=CHANNEL_ID, message_id=row[1], caption=caption(tid),
                                            parse_mode="HTML", reply_markup=rating_kb(tid))
         except Exception as e:
-            print("Не обновилась подпись:", e)
+            if "not modified" not in str(e):
+                print("Не обновилась подпись:", e)
     await notify_author(row[0], tid)
     return web.json_response({"avg": round(avg, 2), "n": n, "score": score})
 
@@ -891,7 +900,8 @@ async def api_tedit(req):
             await bot.edit_message_caption(chat_id=CHANNEL_ID, message_id=row[1], caption=caption(tid),
                                            parse_mode="HTML", reply_markup=rating_kb(tid))
         except Exception as e:
-            print("Не обновилась подпись:", e)
+            if "not modified" not in str(e):
+                print("Не обновилась подпись:", e)
     return web.json_response({"ok": True})
 
 
@@ -982,7 +992,8 @@ async def api_delete(req):
             try:
                 await bot.delete_message(CHANNEL_ID, mid)
             except Exception as e:
-                channel_ok = False
+                if "not found" not in str(e):  # пост уже удалён вручную, это не ошибка
+                    channel_ok = False
                 print("Не удалось удалить пост в канале:", repr(e))
     vids = [r[0] for r in db.execute("select id from vids where track_id=?", (tid,))]
     for v in vids:
