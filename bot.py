@@ -22,7 +22,7 @@ CHANNEL_URL = "https://t.me/new_zvuk"
 PARTNER_URL = "https://t.me/Twixiwice"
 APP_LINK = os.environ.get("MINIAPP_LINK", "https://t.me/newzvuk_bot/app")
 SC_LINKS = ["https://soundcloud.com/Twixiwice", "https://on.soundcloud.com/jrl4yy5F2aSUCzzqUO"]
-TT_LINKS = ["https://www.tiktok.com/@twixiwice?_r=1&_t=ZS-9C5CFg5fUfd", "http://tiktok.com/@Twixiwice19"]
+TT_LINKS = ["http://tiktok.com/@Twixiwice19", "http://tiktok.com/@youngage11111"]
 BOT_LINK = APP_LINK.rsplit("/", 1)[0]
 WEBAPP_URL = os.environ.get("WEBAPP_URL", "https://bot-1796513661-2527-menryy.bothost.tech")
 MIN_RATES = 5
@@ -39,6 +39,10 @@ NEED_KB = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="🎧
 def need_text(n):
     return ("🔒 <b>Сначала оцени чужие треки</b>\n\nЧтобы отправить свой трек на оценку, нужно послушать и оценить "
             f"{MIN_RATES} треков в приложении. Осталось: <b>{n}</b>.")
+
+
+def links_text(ls):
+    return "\n" + "\n".join(f"{i}) {u}" for i, u in enumerate(ls, 1))
 
 
 def sc_link():  # ссылки меняются каждые сутки
@@ -84,7 +88,7 @@ def rating_kb(tid: int) -> InlineKeyboardMarkup:
     btns = [InlineKeyboardButton(text=str(n), callback_data=f"r:{tid}:{n}") for n in range(1, 11)]
     aid = (db.execute("select author_id from tracks where id=?", (tid,)).fetchone() or [0])[0] or 0
     link = lambda t, p: InlineKeyboardButton(text=t, url=f"{APP_LINK}?startapp={p}")
-    return InlineKeyboardMarkup(inline_keyboard=[btns[:5], btns[5:], [
+    return InlineKeyboardMarkup(inline_keyboard=[[
         link("👤 Музыкант", f"artist_{aid}"), link("➕ Плейлист", f"playlist_{tid}")],
         [InlineKeyboardButton(text="🤖 Перейти в бота", url=BOT_LINK)],
         [link("⭐ Оценить в приложении", f"rate_{tid}")]])
@@ -143,7 +147,6 @@ START_TEXT = (
     "1️⃣ Подписаться на <b>«Новый звук»</b>\n"
     "2️⃣ Подписаться на <b>канал-партнёр</b>\n"
     "3️⃣ Послушать и оценить <b>5 треков</b> в приложении\n"
-    "4️⃣ SoundCloud: {SC}\n5️⃣ TikTok: {TT}\n"
     "\n"
     "После этого нажми <b>«Проверить условия»</b> 👇"
 )
@@ -323,6 +326,8 @@ async def on_skip(cb: CallbackQuery):
 
 @dp.callback_query(F.data.startswith("r:"))
 async def on_rate(cb: CallbackQuery):
+    await cb.answer("⭐ Оценивать можно только в приложении, сначала послушай трек 10 секунд. Нажми «Оценить в приложении».", show_alert=True)
+    return
     _, tid, score = cb.data.split(":")
     tid, score = int(tid), int(score)
     if not db.execute("select 1 from tracks where id=?", (tid,)).fetchone():
@@ -356,8 +361,8 @@ CARD_STEPS = [
     ("photo", "📷 <b>Пришли фото для карточки.</b>\nНеобязательно твоё, главное чтобы была."),
     ("bio", "🤪 <b>О себе:</b> пара предложений."),
     ("tgk", "📲 <b>Ссылка на твой тгк.</b>\nБесплатная реклама, если выложишь пост про «Новый звук»."),
-    ("sc", "🌟 <b>Ссылка на SoundCloud.</b>\nБесплатная реклама, если подпишешься: {SC}"),
-    ("tiktok", "1️⃣ <b>Ссылка на TikTok.</b>\nБесплатная реклама, если подписан: {TT}"),
+    ("sc", "🌟 <b>Ссылка на SoundCloud.</b>\nБесплатная реклама, если подпишешься на обе страницы:{SC}"),
+    ("tiktok", "1️⃣ <b>Ссылка на TikTok.</b>\nБесплатная реклама, если подпишешься на обе страницы:{TT}"),
     ("ym", "🎼 <b>Яндекс Музыка:</b> ссылка, если есть."),
     ("spotify", "🎧 <b>Spotify:</b> ссылка, если есть."),
     ("vk", "💜 <b>VK:</b> ссылка, если есть."),
@@ -423,7 +428,7 @@ skip_card_kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=
 
 
 async def card_ask(msg, uid):
-    text = re.sub(r"<.*?>", "", CARD_STEPS[card_state[uid]["i"]][1]).replace("{SC}", sc_link()).replace("{TT}", tt_link())
+    text = re.sub(r"<.*?>", "", CARD_STEPS[card_state[uid]["i"]][1]).replace("{SC}", links_text(SC_LINKS)).replace("{TT}", links_text(TT_LINKS))
     await msg.answer(text, reply_markup=skip_card_kb)
 
 
@@ -652,6 +657,16 @@ def err(msg, status):
     return web.json_response({"error": msg}, status=status)
 
 
+def period_top(sec):
+    rows = db.execute("select track_id, avg(score), count(*) from votes where ts>=? group by track_id",
+                      (int(time.time()) - sec,)).fetchall()
+    if not rows:
+        return []
+    c = sum(r[1] for r in rows) / len(rows)
+    rows.sort(key=lambda r: -((r[2] * r[1] + 3 * c) / (r[2] + 3)))
+    return [{"id": r[0], "avg": round(r[1], 2), "n": r[2]} for r in rows[:30]]
+
+
 LIKE_SQL = ("select user_id, track_id from votes where score>=8 "
             "union select user_id, track_id from reacts where kind='fire'")
 
@@ -709,6 +724,8 @@ async def api_bootstrap(req):
     vv = {str(a): b for a, b in db.execute("select vid, score from vvotes where user_id=?", (uid,))}
     reviews = [{"id": r[0], "tid": r[1], "uid": r[2], "name": r[3] or "Слушатель", "text": r[4], "d": r[5], "reply": r[6] or ""}
                for r in db.execute("select id, track_id, user_id, name, text, created, reply from reviews order by id desc limit 300")]
+    played = [r[0] for r in db.execute("select track_id from plays where user_id=?", (uid,))]
+    tops = {str(k): period_top(k) for k in (86400, 604800, 2592000)}
     listens = db.execute("select count(*) from plays where track_id in (select id from tracks where author_id=?)", (uid,)).fetchone()[0]
     pr = db.execute("select nick, status, emoji, theme, avatar, notify from profiles where user_id=?", (uid,)).fetchone()
     profile = {"nick": pr[0] or "", "status": pr[1] or "", "emoji": pr[2] or "", "theme": pr[3] or 0, "avatar": pr[4] or 0,
@@ -717,7 +734,8 @@ async def api_bootstrap(req):
     return web.json_response({"me": {"aid": uid, "admin": await is_admin(uid)}, "tracks": tracks, "artists": artists, "playlist": pl, "votes": votes,
                               "rv": rv, "rc": rc, "liked": liked, "matches": sorted(liked_me & i_liked),
                               "videos": videos, "vv": vv, "reviews": reviews, "profile": profile, "plists": plists, "follows": follows,
-                              "app": APP_LINK, "streak": streak, "listens": listens})
+                              "app": APP_LINK, "streak": streak, "listens": listens,
+                              "tops": tops, "played": played})
 
 
 async def notify_author(author_id, tid):
@@ -752,6 +770,11 @@ async def api_rate(req):
         return err("Свои треки оценивать нельзя", 403)
     if len(r) != 5:
         return err("Оцени все пять критериев", 400)
+    has_audio = db.execute("select file_id from tracks where id=?", (tid,)).fetchone()[0]
+    voted = db.execute("select 1 from votes where track_id=? and user_id=?", (tid, u["id"])).fetchone()
+    played = db.execute("select 1 from plays where track_id=? and user_id=?", (tid, u["id"])).fetchone()
+    if has_audio and not voted and not played:
+        return err("Сначала послушай трек 10 секунд", 403)
     score = round(sum(r) / 5, 1)
     db.execute("insert or replace into votes(track_id, user_id, score, r1, r2, r3, r4, r5, ts) values(?, ?, ?, ?, ?, ?, ?, ?, ?)",
                (tid, u["id"], score, *r, int(time.time())))
@@ -1154,7 +1177,7 @@ async def api_stats(req):
 
 async def post_top(sec, title, n):
     rows = db.execute("""select t.id, t.title, t.author, avg(v.score), count(v.score) from tracks t
-                         join votes v on v.track_id=t.id where t.created>=? group by t.id""", (int(time.time()) - sec,)).fetchall()
+                         join votes v on v.track_id=t.id where v.ts>=? group by t.id""", (int(time.time()) - sec,)).fetchall()
     if not rows:
         return
     c = sum(r[3] for r in rows) / len(rows)
